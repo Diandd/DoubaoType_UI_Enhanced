@@ -1,0 +1,39 @@
+SF Pro private project resource
+-------------------------------
+The Apple SF Pro font at app/src/main/assets/fonts/sf_pro.ttf is copied
+unchanged from the personal Mei/MeiloX project. It provides SF Pro text and
+the SF Symbols glyphs used by the keyboard renderer.
+
+Source asset: Mei/app/src/main/res/font/sf_pro.ttf
+SHA-256: cdad8b33ab1ac3388a59e049399fef34eb1ec85863b009109760ed5e9ba0ea6f
+
+Apple retains all rights in this SF Pro font. It remains subject to
+Apple's terms and is not relicensed under this project's AGPL license.
+It must not be extracted or redistributed separately; public distribution of builds
+requires a fresh review of Apple's font license terms.
+
+Glasmio
+-------
+Copyright 2026 NEORUAA. Licensed under the Apache License, Version 2.0.
+https://github.com/NEORUAA/Glasmio
+https://www.apache.org/licenses/LICENSE-2.0
+
+WeTypeGlassMaterial and WeTypeGlassHighlight adapt the Regular Large tinted
+face, continuous boundary, key and fill lights, exterior shadow, inner ring
+and vibrant color matrix for an Android IME window. The window uses compositor
+blend modes or a neutral overlay. The preview filters its local texture directly.
+
+Doubao IME portrait
+-------------------
+The portrait and voice bubble in tools/launcher/Doubao.icon and the exported
+launcher assets come from the locally installed macOS version of DoubaoIme.
+The original artwork belongs to its respective rights holders. The glass
+bandage badge and monochrome drawing were created for this unofficial module.
+
+WeType keyboard sound effects
+-----------------------------
+The three short key_press_click.wav, key_press_delete.wav and key_press_action.wav
+effects in app/src/main/assets/sound are unchanged from WeType for Android 4.0.5
+(wxkb_1446_32.apk, assets/sound). Source: https://weread.qq.com/wetype
+The effects belong to their respective rights holders. They are not covered by
+the project's source license. Check redistribution rights before publishing.

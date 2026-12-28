@@ -1,0 +1,115 @@
+{
+  "fill": {
+    "solid": "srgb:0.98039,0.99216,1.00000,1.00000"
+  },
+  "groups": [
+    {
+      "name": "Patch",
+      "layers": [
+        {
+          "image-name": "Patch.svg",
+          "name": "Bandage",
+          "position": {
+            "scale": 0.744,
+            "translation-in-points": [
+              245,
+              256
+            ]
+          }
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Badge",
+      "layers": [
+        {
+          "image-name": "Blue.svg",
+          "name": "Blue",
+          "position": {
+            "scale": 0.796,
+            "translation-in-points": [
+              245,
+              256
+            ]
+          },
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.2
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.12
+      }
+    },
+    {
+      "name": "Rim",
+      "layers": [
+        {
+          "image-name": "Lens.svg",
+          "name": "Edge",
+          "position": {
+            "scale": 0.8,
+            "translation-in-points": [
+              245,
+              256
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Doubao",
+      "layers": [
+        {
+          "image-name": "Portrait.png",
+          "name": "Portrait",
+          "glass": false,
+          "position": {
+            "scale": 0.95,
+            "translation-in-points": [
+              -39,
+              -30
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.18
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

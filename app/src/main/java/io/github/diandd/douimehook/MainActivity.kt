@@ -1,0 +1,2195 @@
+package io.github.diandd.douimehook
+
+import android.app.Activity
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Path
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewOutlineProvider
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import io.github.diandd.douimehook.ui.KeyboardSample
+import io.github.diandd.douimehook.ui.KeyboardSampleView
+import io.github.diandd.douimehook.ui.PreviewStyle
+import io.github.diandd.douimehook.wetype.settings.ICON_COLOR_GROUP_ID
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import com.kyant.capsule.ContinuousRoundedRectangle
+import io.github.diandd.douimehook.ui.TabRowWithContour
+import io.github.diandd.douimehook.ui.ThemeImportDialog
+import io.github.diandd.douimehook.wetype.graphics.WeTypeHyperMaterial
+import io.github.diandd.douimehook.wetype.graphics.SvgPathImporter
+import io.github.diandd.douimehook.wetype.graphics.WeTypeGlassHighlight
+import io.github.diandd.douimehook.wetype.graphics.WeTypeGlassMaterial
+import io.github.diandd.douimehook.wetype.graphics.WeTypeColorOsMaterial
+import io.github.diandd.douimehook.wetype.graphics.WeTypeCornerRadii
+import io.github.diandd.douimehook.wetype.graphics.createWeTypeContinuousRoundedPath
+import io.github.diandd.douimehook.wetype.graphics.createWeTypeContinuousRoundedShape
+import io.github.diandd.douimehook.wetype.settings.DARK_KEY_COLOR_GROUP_ID
+import io.github.diandd.douimehook.wetype.settings.LIGHT_KEY_COLOR_GROUP_ID
+import io.github.diandd.douimehook.wetype.settings.WeTypeAppearanceColorGroups
+import io.github.diandd.douimehook.wetype.settings.GlassMaterialOverrides
+import io.github.diandd.douimehook.wetype.settings.GlassSliderParameter
+import io.github.diandd.douimehook.wetype.settings.GlassOverrideField
+import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
+import io.github.diandd.douimehook.wetype.settings.ThemeTransfer
+import io.github.diandd.douimehook.wetype.settings.CANDIDATE_COLOR_GROUP_ID
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import io.github.diandd.douimehook.ui.ColorPalette
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+const val EXTRA_OPEN_WETYPE_EMBEDDED_SETTINGS = "$MODULE_PACKAGE_NAME.extra.OPEN_WETYPE_EMBEDDED_SETTINGS"
+private const val ACTIVATION_HEARTBEAT_WINDOW_MS = 4_000L
+private const val ACTIVATION_KEYBOARD_RETRY_COUNT = 3
+private const val ACTIVATION_KEYBOARD_RETRY_DELAY_MS = 450L
+
+private fun ModuleActivationTracker.ActivationStatus.hasFreshHeartbeat(
+    now: Long = System.currentTimeMillis()
+): Boolean {
+    if (!isActive || lastActivatedAt <= 0L) return false
+    return now - lastActivatedAt <= ACTIVATION_HEARTBEAT_WINDOW_MS
+}
+
+class MainActivity : ComponentActivity() {
+    private var hasAttemptedEmbeddedLaunch = false
+    private var activationStatusListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var activationStatus by mutableStateOf(
+        ModuleActivationTracker.ActivationStatus(
+            isActive = false,
+            sourcePackage = null,
+            sourceProcess = null,
+            lastActivatedAt = 0L
+        )
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        activationStatus = ModuleActivationTracker.resolveStatusForUi(this)
+        activationStatusListener = ModuleActivationTracker.registerStatusListener(this) { status ->
+            activationStatus = status
+            if (!status.hasFreshHeartbeat()) return@registerStatusListener
+            runOnUiThread {
+                launchEmbeddedSettingsAndFinish()
+            }
+        }
+        setContent {
+            ActivationEntryApp(
+                isActive = activationStatus.hasFreshHeartbeat(),
+                onOpenEmbeddedSettings = ::launchEmbeddedSettingsAndFinish
+            )
+        }
+        launchEmbeddedSettingsIfActive()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        activationStatus = ModuleActivationTracker.resolveStatusForUi(this)
+        launchEmbeddedSettingsIfActive()
+    }
+
+    override fun onDestroy() {
+        activationStatusListener?.let {
+            ModuleActivationTracker.unregisterStatusListener(this, it)
+            activationStatusListener = null
+        }
+        super.onDestroy()
+    }
+
+    private fun launchEmbeddedSettingsIfActive(): Boolean {
+        if (!hasAttemptedEmbeddedLaunch && activationStatus.hasFreshHeartbeat()) {
+            return launchEmbeddedSettingsAndFinish()
+        }
+        return false
+    }
+
+    private fun launchEmbeddedSettingsAndFinish(): Boolean {
+        if (hasAttemptedEmbeddedLaunch) return false
+        hasAttemptedEmbeddedLaunch = true
+        val launched = openEmbeddedWeTypeSettings()
+        if (launched) {
+            finish()
+        } else {
+            hasAttemptedEmbeddedLaunch = false
+        }
+        return launched
+    }
+
+    private fun openEmbeddedWeTypeSettings(): Boolean {
+        val launchFlags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+        val launchIntents = listOfNotNull(
+            packageManager.getLaunchIntentForPackage("com.bytedance.android.doubaoime")?.apply {
+                addFlags(launchFlags)
+                putExtra(EXTRA_OPEN_WETYPE_EMBEDDED_SETTINGS, true)
+            },
+            Intent(Intent.ACTION_MAIN).apply {
+                setPackage("com.bytedance.android.doubaoime")
+                addCategory(Intent.CATEGORY_LAUNCHER)
+                addFlags(launchFlags)
+                putExtra(EXTRA_OPEN_WETYPE_EMBEDDED_SETTINGS, true)
+            },
+            Intent().apply {
+                component = ComponentName(
+                    "com.bytedance.android.doubaoime",
+                    "com.bytedance.android.doubaoime.activity.SettingsActivityNext"
+                )
+                addFlags(launchFlags)
+                putExtra(EXTRA_OPEN_WETYPE_EMBEDDED_SETTINGS, true)
+            }
+        )
+
+        for (intent in launchIntents) {
+            val launched = runCatching {
+                startActivity(intent)
+                true
+            }.getOrElse { false }
+            if (launched) return true
+        }
+
+        Toast.makeText(this, "Failed to open Doubao", Toast.LENGTH_SHORT).show()
+        return false
+    }
+}
+
+@Composable
+private fun ActivationEntryApp(
+    isActive: Boolean,
+    onOpenEmbeddedSettings: () -> Unit
+) {
+    val darkMode = isSystemInDarkTheme()
+    MiuixTheme(colors = if (darkMode) darkColorScheme() else lightColorScheme()) {
+        SyncSystemBars(darkMode = darkMode)
+        ActivationEntryScreen(
+            isActive = isActive,
+            onOpenEmbeddedSettings = onOpenEmbeddedSettings
+        )
+    }
+}
+
+@Composable
+private fun ActivationEntryScreen(
+    isActive: Boolean,
+    onOpenEmbeddedSettings: () -> Unit
+) {
+    var probeText by rememberSaveable { mutableStateOf("") }
+    var isCheckingHeartbeat by rememberSaveable { mutableStateOf(!isActive) }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(isActive) {
+        if (isActive) {
+            isCheckingHeartbeat = false
+            return@LaunchedEffect
+        }
+
+        isCheckingHeartbeat = true
+        repeat(ACTIVATION_KEYBOARD_RETRY_COUNT) {
+            delay(ACTIVATION_KEYBOARD_RETRY_DELAY_MS)
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+        isCheckingHeartbeat = false
+    }
+
+    val backgroundColor = if (isSystemInDarkTheme()) {
+        ComposeColor.Black
+    } else {
+        ComposeColor(0xFFF7F7F7)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backgroundColor)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = MiuixIcons.Info,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .width(72.dp)
+                        .height(72.dp)
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+                Text(
+                    text = stringResource(
+                        if (isActive) {
+                            R.string.activation_active_title
+                        } else {
+                            R.string.activation_required_title
+                        }
+                    ),
+                    style = MiuixTheme.textStyles.headline1,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(
+                        if (isActive) {
+                            R.string.activation_active_summary
+                        } else {
+                            R.string.activation_required_summary
+                        }
+                    ),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.main,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            insideMargin = PaddingValues(0.dp)
+        ) {
+            if (isActive) {
+                BasicComponent(
+                    title = stringResource(R.string.activation_open_embedded_settings),
+                    titleColor = BasicComponentDefaults.titleColor(
+                        color = MiuixTheme.colorScheme.primary
+                    ),
+                    onClick = onOpenEmbeddedSettings
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 20.dp)
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (isCheckingHeartbeat) {
+                                R.string.activation_detecting_summary
+                            } else {
+                                R.string.activation_probe_summary
+                            }
+                        ),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = MiuixTheme.textStyles.body2
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    TextField(
+                        value = probeText,
+                        onValueChange = { probeText = it },
+                        label = stringResource(R.string.activation_probe_label),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                    )
+                }
+            }
+        }
+
+
+    }
+}
+
+@Composable
+internal fun WeTypeSettingsApp(
+    settingsContext: Context
+) {
+    val darkMode = isSystemInDarkTheme()
+    MiuixTheme(colors = if (darkMode) darkColorScheme() else lightColorScheme()) {
+        SyncSystemBars(darkMode = darkMode)
+        WeTypeSettingsScreen(
+            settingsContext = settingsContext
+        )
+    }
+}
+
+@Composable
+private fun SyncSystemBars(darkMode: Boolean) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        val systemBarColor = if (darkMode) Color.BLACK else Color.parseColor("#F7F7F7")
+        window.statusBarColor = systemBarColor
+        window.navigationBarColor = systemBarColor
+        val insetsController = WindowCompat.getInsetsController(window, view)
+        insetsController.isAppearanceLightStatusBars = !darkMode
+        insetsController.isAppearanceLightNavigationBars = !darkMode
+    }
+}
+
+private val sharedGlassFields = GlassOverrideField.entries.filter { it != GlassOverrideField.BLUR_RADII }
+
+private class AppearanceDraft(snapshot: WeTypeSettings.Snapshot) {
+    var backgroundColor by mutableIntStateOf(snapshot.backgroundColor)
+    var followingColors by mutableStateOf(snapshot.followingColors)
+    var hyperMaterialEnabled by mutableStateOf(snapshot.hyperMaterialEnabled)
+    var blurRadius by mutableIntStateOf(snapshot.blurRadius)
+    var cornerRadius by mutableIntStateOf(snapshot.cornerRadius)
+    var keyCornerRadius by mutableIntStateOf(snapshot.keyCornerRadius)
+    var edgeHighlightEnabled by mutableStateOf(snapshot.edgeHighlightEnabled)
+    var edgeHighlightIntensity by mutableIntStateOf(snapshot.edgeHighlightIntensity)
+    var candidateBackgroundAlpha by mutableIntStateOf(snapshot.candidateBackgroundAlpha)
+    var candidateBackgroundCorner by mutableIntStateOf(snapshot.candidateBackgroundCorner.roundToInt())
+    var candidateBackgroundLeftMarginDp by mutableIntStateOf(snapshot.candidateBackgroundLeftMarginDp)
+    var candidatePinyinLeftMarginDp by mutableIntStateOf(snapshot.candidatePinyinLeftMarginDp)
+    var toolbarIconBgOpacity by mutableIntStateOf(snapshot.toolbarIconBgOpacity)
+    var customIconPath by mutableStateOf(snapshot.customIconPath)
+    var iconScale by mutableFloatStateOf(snapshot.iconScale)
+    var previewGlassOverrides by mutableStateOf(snapshot.glassOverrides)
+    val glassInput = mutableStateListOf(
+        *GlassOverrideField.entries.map { snapshot.glassOverrides.text(it) }.toTypedArray()
+    )
+    val appearanceGroupColors = mutableStateListOf(
+        *WeTypeAppearanceColorGroups.groups.map { snapshot.appearanceColors[it.id] ?: it.defaultColor }.toTypedArray()
+    )
+
+    fun color(colorId: String): Int {
+        if (colorId == WeTypeSettings.BACKGROUND_COLOR_ID) return backgroundColor
+        val index = WeTypeAppearanceColorGroups.groups.indexOfFirst { it.id == colorId }
+        return appearanceGroupColors[index]
+    }
+
+    fun setColor(colorId: String, color: Int) {
+        if (colorId == WeTypeSettings.BACKGROUND_COLOR_ID) {
+            backgroundColor = color
+        } else {
+            val index = WeTypeAppearanceColorGroups.groups.indexOfFirst { it.id == colorId }
+            appearanceGroupColors[index] = color
+        }
+    }
+
+    fun resolvedColor(colorId: String, opposite: AppearanceDraft): Int =
+        if (colorId in followingColors) opposite.color(WeTypeSettings.oppositeColorId(colorId))
+        else color(colorId)
+
+    fun parsedGlassOverrides(): GlassMaterialOverrides? = runCatching {
+        GlassMaterialOverrides.parse(GlassOverrideField.entries.associateWith { glassInput[it.ordinal] })
+    }.getOrNull()
+
+    fun frostRadii(): List<Int>? {
+        val field = GlassOverrideField.BLUR_RADII
+        return GlassMaterialOverrides.parse(mapOf(field to glassInput[field.ordinal])).blurRadii
+    }
+
+    fun resetPalette(dark: Boolean) {
+        val defaults = WeTypeSettings.defaultSnapshot(dark)
+        backgroundColor = defaults.backgroundColor
+        blurRadius = defaults.blurRadius
+        candidateBackgroundAlpha = defaults.candidateBackgroundAlpha
+        toolbarIconBgOpacity = defaults.toolbarIconBgOpacity
+        defaults.appearanceColors.forEach { (id, argb) -> setColor(id, argb) }
+        followingColors = defaults.followingColors
+        glassInput[GlassOverrideField.BLUR_RADII.ordinal] = defaults.glassOverrides.text(GlassOverrideField.BLUR_RADII)
+    }
+
+    fun resetShared() {
+        val defaults = WeTypeSettings.defaultSnapshot(false)
+        cornerRadius = defaults.cornerRadius
+        keyCornerRadius = defaults.keyCornerRadius
+        candidateBackgroundCorner = defaults.candidateBackgroundCorner.roundToInt()
+        candidateBackgroundLeftMarginDp = defaults.candidateBackgroundLeftMarginDp
+        candidatePinyinLeftMarginDp = defaults.candidatePinyinLeftMarginDp
+        customIconPath = defaults.customIconPath
+        iconScale = defaults.iconScale
+        edgeHighlightEnabled = defaults.edgeHighlightEnabled
+        edgeHighlightIntensity = defaults.edgeHighlightIntensity
+        hyperMaterialEnabled = defaults.hyperMaterialEnabled
+        sharedGlassFields.forEach { glassInput[it.ordinal] = defaults.glassOverrides.text(it) }
+    }
+
+    fun validationError(): Int? {
+        if (candidateBackgroundLeftMarginDp !in 0..64 ||
+            candidatePinyinLeftMarginDp !in 0..64
+        ) return R.string.settings_invalid_margin
+        if (parsedGlassOverrides() == null) return R.string.settings_glass_invalid
+        return null
+    }
+
+    fun toSnapshot() = WeTypeSettings.Snapshot(
+        backgroundColor = backgroundColor,
+        blurRadius = blurRadius,
+        cornerRadius = cornerRadius,
+        keyCornerRadius = keyCornerRadius,
+        edgeHighlightEnabled = edgeHighlightEnabled,
+        edgeHighlightIntensity = edgeHighlightIntensity,
+        candidateBackgroundAlpha = candidateBackgroundAlpha,
+        candidateBackgroundCorner = candidateBackgroundCorner.toFloat(),
+        candidateBackgroundLeftMarginDp = candidateBackgroundLeftMarginDp,
+        candidatePinyinLeftMarginDp = candidatePinyinLeftMarginDp,
+        appearanceColors = WeTypeAppearanceColorGroups.groups.mapIndexed { index, group ->
+            group.id to appearanceGroupColors[index]
+        }.toMap(),
+        toolbarIconBgOpacity = toolbarIconBgOpacity,
+        customIconPath = customIconPath,
+        iconScale = iconScale,
+        hyperMaterialEnabled = hyperMaterialEnabled,
+        glassOverrides = requireNotNull(parsedGlassOverrides()),
+        followingColors = followingColors
+    )
+
+    companion object {
+        val Saver = mapSaver(
+            save = { draft: AppearanceDraft ->
+                buildMap<String, Any> {
+                    put("backgroundColor", draft.backgroundColor)
+                    put("followingColors", ArrayList(draft.followingColors))
+                    put("hyperMaterialEnabled", draft.hyperMaterialEnabled)
+                    put("blurRadius", draft.blurRadius)
+                    put("cornerRadius", draft.cornerRadius)
+                    put("keyCornerRadius", draft.keyCornerRadius)
+                    put("edgeHighlightEnabled", draft.edgeHighlightEnabled)
+                    put("edgeHighlightIntensity", draft.edgeHighlightIntensity)
+                    put("candidateBackgroundAlpha", draft.candidateBackgroundAlpha)
+                    put("candidateBackgroundCorner", draft.candidateBackgroundCorner)
+                    put("candidateBackgroundLeftMarginDp", draft.candidateBackgroundLeftMarginDp)
+                    put("candidatePinyinLeftMarginDp", draft.candidatePinyinLeftMarginDp)
+                    put("toolbarIconBgOpacity", draft.toolbarIconBgOpacity)
+                    put("customIconPath", draft.customIconPath)
+                    put("iconScale", draft.iconScale)
+                    GlassOverrideField.entries.forEach { field ->
+                        put("glass:${field.name}", draft.glassInput[field.ordinal])
+                        put("previewGlass:${field.name}", draft.previewGlassOverrides.text(field))
+                    }
+                    WeTypeAppearanceColorGroups.groups.forEachIndexed { index, group ->
+                        put("color:${group.id}", draft.appearanceGroupColors[index])
+                    }
+                }
+            },
+            restore = { values ->
+                AppearanceDraft(WeTypeSettings.defaultSnapshot(false)).apply {
+                    backgroundColor = values["backgroundColor"] as Int
+                    followingColors = (values["followingColors"] as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+                    hyperMaterialEnabled = values["hyperMaterialEnabled"] as Boolean
+                    blurRadius = values["blurRadius"] as Int
+                    cornerRadius = values["cornerRadius"] as Int
+                    keyCornerRadius = values["keyCornerRadius"] as Int
+                    edgeHighlightEnabled = values["edgeHighlightEnabled"] as Boolean
+                    edgeHighlightIntensity = values["edgeHighlightIntensity"] as Int
+                    candidateBackgroundAlpha = values["candidateBackgroundAlpha"] as Int
+                    candidateBackgroundCorner = values["candidateBackgroundCorner"] as Int
+                    candidateBackgroundLeftMarginDp = values["candidateBackgroundLeftMarginDp"] as Int
+                    candidatePinyinLeftMarginDp = values["candidatePinyinLeftMarginDp"] as Int
+                    toolbarIconBgOpacity = values["toolbarIconBgOpacity"] as Int
+                    customIconPath = values["customIconPath"] as String
+                    iconScale = values["iconScale"] as Float
+                    GlassOverrideField.entries.forEach { field ->
+                        glassInput[field.ordinal] = values["glass:${field.name}"] as? String ?: ""
+                    }
+                    previewGlassOverrides = GlassMaterialOverrides.parse(
+                        GlassOverrideField.entries.associateWith { values["previewGlass:${it.name}"] as? String ?: "" }
+                    )
+                    WeTypeAppearanceColorGroups.groups.forEachIndexed { index, group ->
+                        appearanceGroupColors[index] = values["color:${group.id}"] as? Int ?: group.defaultColor
+                    }
+                }
+            }
+        )
+    }
+}
+
+// The system clipboard preview can cover a standard bottom toast. Text-only
+// toasts ignore setGravity on recent Android, so position a foreground toast
+// above the preview for successful copies. No clipboard contents enter the view.
+@Suppress("DEPRECATION")
+private fun clipboardToast(context: Context, message: String, fill: Int, ink: Int): Toast {
+    val density = context.resources.displayMetrics.density
+    val horizontal = (20 * density).roundToInt()
+    val vertical = (12 * density).roundToInt()
+    return Toast(context).apply {
+        duration = Toast.LENGTH_SHORT
+        setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, 0)
+        setMargin(0f, .22f)
+        view = TextView(context).apply {
+            text = message
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            setPadding(horizontal, vertical, horizontal, vertical)
+            background = GradientDrawable().apply {
+                setColor(fill)
+                cornerRadius = 24 * density
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeTypeSettingsScreen(
+    settingsContext: Context
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val preferencesContext = remember(settingsContext) { settingsContext }
+    val isEmbeddedHost = remember(settingsContext) {
+        (context.applicationContext ?: context).packageName != MODULE_PACKAGE_NAME
+    }
+    val profiles = remember(preferencesContext) { WeTypeSettings.readProfiles(preferencesContext) }
+    val hostActivity = remember(preferencesContext) { preferencesContext.findHostActivity() }
+    var launcherIconHidden by remember(hostActivity) { mutableStateOf<Boolean?>(null) }
+    var launcherIconRequestCode by remember(hostActivity) { mutableStateOf<Int?>(null) }
+
+    fun requestLauncherIcon(hidden: Boolean? = null) {
+        if (launcherIconRequestCode != null) return
+        val activity = hostActivity ?: return
+        val requestCode = HostActivityResultBridge.registerResult { resultCode, data ->
+            launcherIconRequestCode = null
+            if (resultCode == Activity.RESULT_OK && data?.hasExtra(LauncherIconContract.EXTRA_HIDDEN) == true) {
+                launcherIconHidden = data.getBooleanExtra(LauncherIconContract.EXTRA_HIDDEN, false)
+            } else {
+                Toast.makeText(context, R.string.settings_launcher_icon_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+        launcherIconRequestCode = requestCode
+        runCatching {
+            // The setting stays in the host; only PackageManager work runs in the module.
+            activity.startActivityForResult(LauncherIconContract.intent(hidden), requestCode)
+        }.onFailure {
+            HostActivityResultBridge.dispatch(requestCode, Activity.RESULT_CANCELED, null)
+        }
+    }
+
+    LaunchedEffect(hostActivity) {
+        requestLauncherIcon()
+    }
+    DisposableEffect(hostActivity) {
+        onDispose {
+            launcherIconRequestCode?.let(HostActivityResultBridge::unregister)
+        }
+    }
+    var activationStatus by remember(preferencesContext) {
+        mutableStateOf(ModuleActivationTracker.resolveStatusForUi(preferencesContext))
+    }
+    val systemDarkMode = isSystemInDarkTheme()
+    val appearanceGroups = remember { WeTypeAppearanceColorGroups.groups }
+    var lightDraft by rememberSaveable(stateSaver = AppearanceDraft.Saver) {
+        mutableStateOf(AppearanceDraft(profiles.light.copy(followingColors = profiles.profile(false).followingColors)))
+    }
+    var darkDraft by rememberSaveable(stateSaver = AppearanceDraft.Saver) {
+        mutableStateOf(AppearanceDraft(profiles.dark.copy(followingColors = profiles.profile(true).followingColors)))
+    }
+    var currentModeIsDark by rememberSaveable { mutableStateOf(systemDarkMode) }
+    var section by rememberSaveable { mutableStateOf(EditorSection.HOME) }
+    val draft = if (currentModeIsDark) darkDraft else lightDraft
+    val listStates = EditorSection.entries.map { rememberLazyListState() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    fun select(target: EditorSection) {
+        keyboard?.hide()
+        focus.clearFocus()
+        section = target
+    }
+
+    // All categories edit the same drafts. Only the home screen can close the host dialog.
+    fun returnHome() = select(EditorSection.HOME)
+    BackHandler(enabled = section != EditorSection.HOME, onBack = ::returnHome)
+
+    // Keep the on-disk profile format compatible with older versions.
+    fun shared(change: AppearanceDraft.() -> Unit) {
+        lightDraft.change()
+        darkDraft.change()
+    }
+
+    var appleKeySounds by rememberSaveable { mutableStateOf(profiles.appleKeySounds) }
+    val colorOsMaterialSupported = remember { WeTypeColorOsMaterial.isSupported }
+    val glassSupported = remember { WeTypeHyperMaterial.areGlassOverridesAvailable() }
+    val parsedGlassOverrides = draft.parsedGlassOverrides()
+    LaunchedEffect(draft, parsedGlassOverrides) {
+        // Recreating a native material during every slider tick would flash its fallback tint.
+        delay(120)
+        parsedGlassOverrides?.let { draft.previewGlassOverrides = it }
+    }
+    var hyperMaterialAvailable by remember(preferencesContext) {
+        mutableStateOf(!colorOsMaterialSupported && WeTypeHyperMaterial.isAvailable(preferencesContext))
+    }
+    var colorOsEffects by remember(preferencesContext) {
+        mutableStateOf(if (colorOsMaterialSupported) WeTypeColorOsMaterial.readEffects(preferencesContext) else null)
+    }
+    DisposableEffect(preferencesContext, colorOsMaterialSupported) {
+        val stopObserving = if (colorOsMaterialSupported) {
+            WeTypeColorOsMaterial.observeEffects(preferencesContext) {
+                colorOsEffects = WeTypeColorOsMaterial.readEffects(preferencesContext)
+            }
+        } else {
+            WeTypeHyperMaterial.observeAvailability(preferencesContext) {
+                hyperMaterialAvailable = WeTypeHyperMaterial.isAvailable(preferencesContext)
+            }
+        }
+        onDispose { stopObserving?.invoke() }
+    }
+    val colorOsMaterialAvailable = colorOsEffects?.let { it.blur || it.stroke } == true
+    val activeColorOsEffects = colorOsEffects.takeIf { draft.hyperMaterialEnabled }
+    val colorOsBlurActive = activeColorOsEffects?.blur == true
+    val hyperMaterialEnabled = draft.hyperMaterialEnabled && !colorOsMaterialSupported
+    val customBackgroundEffectsEnabled = !hyperMaterialEnabled && !colorOsBlurActive
+
+    fun keyColorGroup(isDark: Boolean) = appearanceGroups.first {
+        it.id == if (isDark) DARK_KEY_COLOR_GROUP_ID else LIGHT_KEY_COLOR_GROUP_ID
+    }
+
+    fun profileDraft(isDark: Boolean): AppearanceDraft = if (isDark) darkDraft else lightDraft
+
+    fun effectiveColor(colorId: String, isDark: Boolean = currentModeIsDark): Int =
+        profileDraft(isDark).resolvedColor(colorId, profileDraft(!isDark))
+
+    fun applyColor(colorId: String, color: Int, following: Boolean) {
+        val opposite = profileDraft(!currentModeIsDark)
+        val oppositeId = WeTypeSettings.oppositeColorId(colorId)
+        if (following && oppositeId in opposite.followingColors) {
+            // Reverse a link by freezing its current visible color before removing the old link.
+            opposite.setColor(oppositeId, effectiveColor(oppositeId, !currentModeIsDark))
+            opposite.followingColors -= oppositeId
+        }
+        if (following) {
+            draft.followingColors += colorId
+        } else {
+            draft.setColor(colorId, color)
+            draft.followingColors -= colorId
+        }
+    }
+
+    fun saveSettings(): Boolean {
+        for ((isDark, profileDraft) in listOf(false to lightDraft, true to darkDraft)) {
+            val error = profileDraft.validationError()
+            if (error != null) {
+                val mode = resources.getString(if (isDark) R.string.settings_dark_mode else R.string.settings_light_mode)
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.settings_profile_invalid, mode, resources.getString(error)),
+                    Toast.LENGTH_LONG
+                ).show()
+                currentModeIsDark = isDark
+                select(if (error == R.string.settings_invalid_margin) EditorSection.CANDIDATES else EditorSection.BACKGROUND)
+                return false
+            }
+        }
+        return WeTypeSettings.save(
+            context = preferencesContext,
+            profiles = WeTypeSettings.Profiles(
+                light = lightDraft.toSnapshot(),
+                dark = darkDraft.toSnapshot(),
+                appleKeySounds = appleKeySounds
+            ),
+            onPersisted = { saved ->
+                Toast.makeText(
+                    context,
+                    if (saved) R.string.settings_saved else R.string.settings_save_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+    }
+
+    fun resetNotice() {
+        Toast.makeText(context, R.string.settings_reset_done, Toast.LENGTH_SHORT).show()
+    }
+
+    if (isEmbeddedHost) {
+        LaunchedEffect(preferencesContext) {
+            ModuleActivationTracker.syncActivationFromUiContext(preferencesContext)
+        }
+    } else {
+        DisposableEffect(preferencesContext) {
+            val listener = ModuleActivationTracker.registerStatusListener(preferencesContext) {
+                activationStatus = it
+            }
+            onDispose {
+                ModuleActivationTracker.unregisterStatusListener(preferencesContext, listener)
+            }
+        }
+    }
+
+    var showImport by remember { mutableStateOf(false) }
+    val palette = if (currentModeIsDark) R.string.settings_palette_dark else R.string.settings_palette_light
+    val keyId = keyColorGroup(currentModeIsDark).id
+    val style = PreviewStyle(
+        dark = currentModeIsDark,
+        keys = effectiveColor(keyId),
+        keyCorner = draft.keyCornerRadius,
+        brand = effectiveColor("theme_color"),
+        candidate = effectiveColor(CANDIDATE_COLOR_GROUP_ID),
+        candidateAlpha = draft.candidateBackgroundAlpha,
+        candidateCorner = draft.candidateBackgroundCorner,
+        candidateMargin = draft.candidateBackgroundLeftMarginDp,
+        pinyinMargin = draft.candidatePinyinLeftMarginDp,
+        icon = draft.customIconPath,
+        iconColor = effectiveColor(ICON_COLOR_GROUP_ID),
+        iconOpacity = draft.toolbarIconBgOpacity,
+        iconScale = draft.iconScale,
+        contour = activeColorOsEffects?.stroke == true
+    )
+
+    @Composable
+    fun EditColor(title: Int, id: String, enabled: Boolean = true) {
+        ColorPreferenceItem(
+            title = stringResource(title),
+            color = effectiveColor(id),
+            isDark = currentModeIsDark,
+            followsOtherMode = id in draft.followingColors,
+            sourceColor = effectiveColor(WeTypeSettings.oppositeColorId(id), !currentModeIsDark),
+            enabled = enabled,
+            onColorChange = { color, following -> applyColor(id, color, following) }
+        )
+    }
+
+    @Composable
+    fun ColorOpacity(title: Int, id: String, enabled: Boolean = true) {
+        val color = effectiveColor(id)
+        SliderPreferenceItem(
+            title = stringResource(title),
+            value = Color.alpha(color),
+            max = 255,
+            enabled = enabled && id !in draft.followingColors,
+            onValueChange = { alpha -> draft.setColor(id, (alpha shl 24) or (color and 0xFFFFFF)) }
+        )
+    }
+
+    @Composable
+    fun EditorPreview(rows: Int, toolbar: Boolean = false) {
+        Card(
+            modifier = Modifier.widthIn(max = 436.dp).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            insideMargin = PaddingValues(0.dp)
+        ) {
+            Column {
+                if (rows > 0) {
+                    KeyboardPreview(
+                        glassOverrides = draft.previewGlassOverrides,
+                        hyperMaterialEnabled = hyperMaterialEnabled,
+                        colorOsEffects = activeColorOsEffects,
+                        color = effectiveColor(WeTypeSettings.BACKGROUND_COLOR_ID),
+                        blurRadius = draft.blurRadius,
+                        cornerRadius = draft.cornerRadius,
+                        edgeHighlightEnabled = draft.edgeHighlightEnabled,
+                        edgeHighlightIntensity = draft.edgeHighlightIntensity,
+                        style = style, rows = rows, toolbar = toolbar,
+                        onCandidates = { select(EditorSection.CANDIDATES) },
+                        onKeys = { select(EditorSection.KEYS) }
+                    )
+                }
+                PreviewModeRow(currentModeIsDark) { currentModeIsDark = it }
+            }
+        }
+    }
+
+    @Composable
+    fun EditorList(page: EditorSection, modifier: Modifier) {
+        LazyColumn(
+            state = listStates[page.ordinal],
+            modifier = modifier.fillMaxWidth().imePadding().clipToBounds().overScrollVertical(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when (page) {
+                EditorSection.HOME -> {
+                    // On the index the keyboard scrolls away, keeping the shortcuts within reach.
+                    item(key = "home_preview") {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            EditorPreview(rows = 4)
+                        }
+                    }
+                    item(key = "home_module_status") {
+                        SettingsCard(title = null) {
+                            BasicComponent(
+                                title = stringResource(R.string.settings_module_status),
+                                endActions = { ModuleActivationTag(status = activationStatus) }
+                            )
+                        }
+                    }
+                    item(key = "home_categories") {
+                        SettingsCard(R.string.settings_home_appearance) {
+                            CategoryLink(EditorSection.BACKGROUND, R.string.settings_home_background_desc,
+                                R.drawable.ic_category_image, ComposeColor(0xff4c8bff), ::select)
+                            CategoryDivider()
+                            CategoryLink(EditorSection.KEYS, R.string.settings_home_keys_desc,
+                                R.drawable.ic_category_keys, ComposeColor(0xff9b73ed), ::select)
+                            CategoryDivider()
+                            CategoryLink(EditorSection.CANDIDATES, R.string.settings_home_words_desc,
+                                R.drawable.ic_category_words, ComposeColor(0xff31b488), ::select)
+                            CategoryDivider()
+                            CategoryLink(EditorSection.TOOLBAR, R.string.settings_home_toolbar_desc,
+                                R.drawable.ic_category_toolbar, ComposeColor(0xfff19945), ::select)
+                        }
+                    }
+                    item(key = "home_more") {
+                        SettingsCard(null) {
+                            CategoryLink(EditorSection.MORE, R.string.settings_home_more_desc,
+                                R.drawable.ic_category_more, ComposeColor(0xff7e8aa6), ::select)
+                        }
+                    }
+                    item(key = "home_actions") {
+                        SettingsCard(R.string.settings_saved_appearance) {
+                            val colors = MiuixTheme.colorScheme
+                            BasicComponent(
+                                title = stringResource(R.string.settings_theme_export),
+                                onClick = {
+                                    val result = ThemeTransfer.export(preferencesContext) {
+                                        WeTypeSettings.Profiles(lightDraft.toSnapshot(), darkDraft.toSnapshot())
+                                    }
+
+                                    // Resolve text in the module, but the host owns the window and its UID.
+                                    val message = resources.getString(result)
+                                    val toastContext = preferencesContext.applicationContext ?: preferencesContext
+                                    val toast = if (result == R.string.settings_theme_copied &&
+                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                    ) {
+                                        clipboardToast(
+                                            toastContext, message, colors.onBackground.toArgb(), colors.background.toArgb()
+                                        )
+                                    } else {
+                                        Toast.makeText(toastContext, message, Toast.LENGTH_SHORT)
+                                    }
+                                    toast.show()
+                                }
+                            )
+                            HorizontalDivider()
+                            BasicComponent(
+                                title = stringResource(R.string.settings_theme_import),
+                                onClick = { showImport = true }
+                            )
+                            HorizontalDivider()
+                            BasicComponent(
+                                title = stringResource(R.string.settings_visit_github_title),
+                                titleColor = BasicComponentDefaults.titleColor(
+                                    color = MiuixTheme.colorScheme.primary
+                                ),
+                                onClick = {
+                                    val intent = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://github.com/Diandd/DoubaoType_UI_Enhanced")
+                                    )
+                                    context.startActivity(intent)
+                                }
+                            )
+                        }
+                    }
+                }
+                EditorSection.BACKGROUND -> {
+                    item(key = "background") {
+                        SettingsCard(palette) {
+                            EditColor(R.string.settings_custom_color, WeTypeSettings.BACKGROUND_COLOR_ID, !colorOsBlurActive)
+                            ColorOpacity(R.string.settings_alpha_title, WeTypeSettings.BACKGROUND_COLOR_ID, !colorOsBlurActive)
+                            SliderPreferenceItem(
+                                title = stringResource(R.string.settings_blur_title),
+                                enabled = customBackgroundEffectsEnabled,
+                                value = draft.blurRadius,
+                                max = 100,
+                                onValueChange = { draft.blurRadius = it }
+                            )
+                            if (hyperMaterialEnabled && draft.parsedGlassOverrides()?.glass != null) {
+                                FrostSliders(draft, enabled = hyperMaterialAvailable && glassSupported)
+                            }
+                            EditColor(R.string.settings_accent_brand, "theme_color")
+                        }
+                    }
+                    item(key = "outer") {
+                        SettingsCard(R.string.settings_shared) {
+                            SliderPreferenceItem(
+                                title = stringResource(R.string.settings_corner_title),
+                                value = draft.cornerRadius,
+                                max = WeTypeSettings.MAX_CORNER_RADIUS,
+                                onValueChange = { shared { cornerRadius = it } }
+                            )
+                        }
+                    }
+                    item(key = "material") {
+                        SettingsCard(R.string.settings_shared_material) {
+                            MiuixSwitchWidget(
+                                title = stringResource(
+                                    if (colorOsMaterialSupported) R.string.settings_coloros_material_title
+                                    else R.string.settings_hyper_material_title
+                                ),
+                                description = stringResource(
+                                    when {
+                                        colorOsMaterialAvailable -> R.string.settings_coloros_material_desc
+                                        colorOsMaterialSupported -> R.string.settings_coloros_material_unavailable
+                                        hyperMaterialAvailable -> R.string.settings_hyper_material_desc
+                                        else -> R.string.settings_hyper_material_unavailable
+                                    }
+                                ),
+                                checked = draft.hyperMaterialEnabled,
+                                enabled = if (colorOsMaterialSupported) colorOsMaterialAvailable else hyperMaterialAvailable,
+                                onCheckedChange = { shared { this.hyperMaterialEnabled = it } }
+                            )
+                            if (hyperMaterialEnabled) {
+                                HorizontalDivider()
+                                GlassOverrideEditor(
+                                    values = draft.glassInput,
+                                    enabled = hyperMaterialAvailable && glassSupported,
+                                    onValueChange = { index, value -> shared { glassInput[index] = value } },
+                                    onReset = {
+                                        val defaults = GlassMaterialOverrides().withGlassEnabled(true)
+                                        shared { sharedGlassFields.forEach { glassInput[it.ordinal] = defaults.text(it) } }
+                                    }
+                                )
+                            }
+                            HorizontalDivider()
+                            MiuixSwitchWidget(
+                                enabled = customBackgroundEffectsEnabled,
+                                title = stringResource(R.string.settings_edge_highlight_title),
+                                description = stringResource(R.string.settings_edge_highlight_desc),
+                                checked = draft.edgeHighlightEnabled,
+                                onCheckedChange = { shared { edgeHighlightEnabled = it } }
+                            )
+
+                            if (draft.edgeHighlightEnabled) {
+                                SliderPreferenceItem(
+                                    title = stringResource(R.string.settings_edge_highlight_intensity_title),
+                                    enabled = customBackgroundEffectsEnabled,
+                                    value = draft.edgeHighlightIntensity,
+                                    max = 200,
+                                    onValueChange = { shared { edgeHighlightIntensity = it } }
+                                )
+                            }
+                        }
+                    }
+                }
+                EditorSection.KEYS -> {
+                    item(key = "keys") {
+                        SettingsCard(palette) {
+                            EditColor(R.string.settings_key_fill, keyId)
+                            ColorOpacity(R.string.settings_key_opacity_title, keyId)
+                        }
+                    }
+                    item(key = "key_shape") {
+                        SettingsCard(R.string.settings_shared) {
+                            SliderPreferenceItem(
+                                title = stringResource(R.string.settings_key_corner_title),
+                                value = draft.keyCornerRadius,
+                                max = WeTypeSettings.MAX_KEY_CORNER_RADIUS,
+                                onValueChange = { shared { keyCornerRadius = it } }
+                            )
+                            HorizontalDivider()
+                            MiuixSwitchWidget(
+                                title = stringResource(R.string.settings_apple_key_sounds),
+                                description = stringResource(R.string.settings_apple_key_sounds_desc),
+                                checked = appleKeySounds,
+                                onCheckedChange = { appleKeySounds = it }
+                            )
+                        }
+                    }
+                }
+                EditorSection.CANDIDATES -> {
+                    item(key = "candidates") {
+                        SettingsCard(palette) {
+                            EditColor(R.string.settings_accent_candidate, CANDIDATE_COLOR_GROUP_ID)
+                            SliderPreferenceItem(
+                                title = stringResource(R.string.settings_key_color_hook_alpha_title),
+                                value = draft.candidateBackgroundAlpha,
+                                max = 255,
+                                onValueChange = { draft.candidateBackgroundAlpha = it }
+                            )
+                        }
+                    }
+                    item(key = "candidate_shape") {
+                        SettingsCard(R.string.settings_shared) {
+                            SliderPreferenceItem(
+                                title = stringResource(R.string.settings_candidate_corner_title),
+                                value = draft.candidateBackgroundCorner,
+                                max = WeTypeSettings.MAX_CANDIDATE_BACKGROUND_CORNER,
+                                onValueChange = { shared { candidateBackgroundCorner = it } }
+                            )
+                            MarginSlider(R.string.settings_candidate_background_left_margin_title, draft.candidateBackgroundLeftMarginDp) { value ->
+                                shared { candidateBackgroundLeftMarginDp = value }
+                            }
+                            MarginSlider(R.string.settings_candidate_pinyin_margin_title, draft.candidatePinyinLeftMarginDp) { value ->
+                                shared { candidatePinyinLeftMarginDp = value }
+                            }
+                        }
+                    }
+                }
+                EditorSection.TOOLBAR -> {
+                    item(key = "toolbar") {
+                        SettingsCard(palette) {
+                            EditColor(R.string.settings_accent_svg, ICON_COLOR_GROUP_ID)
+                            SliderPreferenceItem(
+                                title = stringResource(R.string.settings_toolbar_icon_bg_opacity_title),
+                                value = draft.toolbarIconBgOpacity,
+                                max = 255,
+                                onValueChange = { draft.toolbarIconBgOpacity = it }
+                            )
+                        }
+                    }
+                    item(key = "icon") {
+                        SettingsCard(R.string.settings_shared) {
+                            SliderPreferenceItem(
+                                title = stringResource(R.string.settings_icon_scale_title),
+                                value = draft.iconScale,
+                                range = WeTypeSettings.MIN_ICON_SCALE..WeTypeSettings.MAX_ICON_SCALE,
+                                step = 0.05f,
+                                format = { "${(it * 100).roundToInt()}%" },
+                                onValueChange = { shared { iconScale = it } }
+                            )
+
+                            IconShapePreferenceItem(
+                                value = draft.customIconPath,
+                                onValueChange = { shared { customIconPath = it } },
+                                onReset = { shared { customIconPath = WeTypeSettings.DEFAULT_CUSTOM_ICON_PATH } }
+                            )
+                        }
+                    }
+                }
+                EditorSection.MORE -> {
+                    item(key = "module") {
+                        SettingsCard(R.string.settings_module) {
+                            MiuixSwitchWidget(
+                                title = stringResource(R.string.settings_hide_launcher_icon_title),
+                                description = stringResource(
+                                    R.string.settings_hide_launcher_icon_desc,
+                                    SecretCodeReceiver.SECRET_CODE
+                                ),
+                                checked = launcherIconHidden == true,
+                                enabled = launcherIconHidden != null && launcherIconRequestCode == null,
+                                onCheckedChange = { requestLauncherIcon(it) }
+                            )
+                        }
+                    }
+                    item(key = "resets") {
+                        SettingsCard(R.string.settings_reset_appearance) {
+                            BasicComponent(
+                                title = stringResource(R.string.settings_reset_light),
+                                summary = stringResource(R.string.settings_reset_light_desc),
+                                onClick = {
+                                    lightDraft.resetPalette(dark = false)
+                                    resetNotice()
+                                }
+                            )
+                            HorizontalDivider()
+                            BasicComponent(
+                                title = stringResource(R.string.settings_reset_dark),
+                                summary = stringResource(R.string.settings_reset_dark_desc),
+                                onClick = {
+                                    darkDraft.resetPalette(dark = true)
+                                    resetNotice()
+                                }
+                            )
+                            HorizontalDivider()
+                            BasicComponent(
+                                title = stringResource(R.string.settings_reset_shared),
+                                summary = stringResource(R.string.settings_reset_shared_desc),
+                                onClick = {
+                                    shared { resetShared() }
+                                    resetNotice()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.background)
+            .displayCutoutPadding().statusBarsPadding().navigationBarsPadding()
+    ) { insets ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(insets).clipToBounds()) {
+            val pageWidth = maxWidth
+            val previewWidth = minOf(pageWidth, 436.dp) - 52.dp
+            val rows = KeyboardSample.rowsFor(previewWidth.value, maxHeight.value)
+            val editing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            AnimatedContent(
+                targetState = section,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val returning = targetState == EditorSection.HOME
+                    val enter = slideInHorizontally(tween(260)) { if (returning) -it / 4 else it }
+                    val exit = slideOutHorizontally(tween(260)) { if (returning) it else -it / 4 }
+                    (enter togetherWith exit).apply { targetContentZIndex = if (returning) -1f else 1f }
+                },
+                label = "Settings navigation"
+            ) { page ->
+                // Use the page being drawn for both the outgoing and incoming compositions.
+                Column(
+                    Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    EditorHeader(
+                        availableWidth = pageWidth,
+                        section = page,
+                        onBack = ::returnHome,
+                        onSave = { saveSettings() }
+                    )
+                    if (page != EditorSection.HOME && !editing) {
+                        EditorPreview(rows, toolbar = page == EditorSection.TOOLBAR)
+                    }
+                    EditorList(page, Modifier.weight(1f))
+                }
+            }
+        }
+
+        // Keep the overlay in the scaffold even when the IME moves the actions off screen.
+        ThemeImportDialog(
+            show = showImport,
+            onDismiss = { showImport = false },
+            onImport = { source ->
+                ThemeTransfer.importProfiles(preferencesContext, source) { imported ->
+                    val light = AppearanceDraft(imported.light)
+                    val dark = AppearanceDraft(imported.dark)
+                    val apply: () -> Unit = {
+                        lightDraft = light
+                        darkDraft = dark
+                    }
+                    apply
+                }
+            }
+        )
+    }
+}
+
+private enum class EditorSection(val title: Int) {
+    HOME(R.string.settings_title),
+    BACKGROUND(R.string.settings_wall),
+    KEYS(R.string.settings_keys),
+    CANDIDATES(R.string.settings_words),
+    TOOLBAR(R.string.settings_toolbar),
+    MORE(R.string.settings_more)
+}
+
+@Composable
+private fun EditorHeader(
+    availableWidth: Dp,
+    section: EditorSection,
+    onBack: () -> Unit,
+    onSave: () -> Unit
+) {
+    val home = section == EditorSection.HOME
+    val compact = availableWidth < 350.dp
+    val controlHeight = maxOf(38.dp, with(LocalDensity.current) { 15.sp.toDp() * 1.5f + 8.dp })
+    val saveLabel = stringResource(R.string.settings_save_title)
+    Row(
+        modifier = Modifier.fillMaxWidth().height(60.dp).background(MiuixTheme.colorScheme.background)
+            .padding(start = if (home) 16.dp else 4.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (!home) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = MiuixIcons.Basic.ArrowRight,
+                    contentDescription = stringResource(R.string.settings_home_back),
+                    tint = MiuixTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(22.dp).rotate(180f)
+                )
+            }
+        }
+        Text(
+            text = stringResource(section.title),
+            fontSize = if (compact) 18.sp else 20.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
+        )
+        TextButton(
+            text = stringResource(R.string.settings_save_short),
+            onClick = onSave,
+            modifier = Modifier.semantics { contentDescription = saveLabel },
+            minWidth = if (compact) 54.dp else 62.dp,
+            minHeight = controlHeight,
+            cornerRadius = 13.dp,
+            insideMargin = PaddingValues(horizontal = if (compact) 10.dp else 12.dp),
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+            textStyle = MiuixTheme.textStyles.button.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        )
+    }
+}
+
+private val CategoryIconSize = 34.dp
+private val CategoryIconGap = 10.dp
+
+@Composable
+private fun CategoryLink(
+    section: EditorSection,
+    description: Int,
+    image: Int,
+    tint: ComposeColor,
+    navigate: (EditorSection) -> Unit
+) {
+    ArrowPreference(
+        title = stringResource(section.title),
+        summary = stringResource(description),
+        startAction = {
+            Image(
+                painter = painterResource(image),
+                contentDescription = null,
+                // ArrowPreference already adds 8.dp between the start action and the text.
+                modifier = Modifier.padding(end = CategoryIconGap - 8.dp).size(CategoryIconSize)
+                    .clip(ContinuousRoundedRectangle(10.dp)).background(tint).padding(6.dp)
+            )
+        },
+        onClick = { navigate(section) }
+    )
+}
+
+@Composable
+private fun CategoryDivider() {
+    HorizontalDivider(modifier = Modifier.padding(start = 16.dp + CategoryIconSize + CategoryIconGap, end = 16.dp))
+}
+
+@Composable
+private fun SettingsCard(title: Int?, content: @Composable () -> Unit) {
+    if (title != null) SmallTitle(text = stringResource(title))
+    Card(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        insideMargin = PaddingValues(0.dp)
+    ) {
+        Column { content() }
+    }
+}
+
+
+@Composable
+private fun ModuleActivationTag(
+    status: ModuleActivationTracker.ActivationStatus,
+    modifier: Modifier = Modifier
+) {
+    val backgroundColor = if (status.isActive) {
+        ComposeColor(0xFF4F9A71)
+    } else {
+        ComposeColor(0xFFC86F67)
+    }
+    val label = if (status.isActive) {
+        stringResource(R.string.settings_module_active_tag)
+    } else {
+        stringResource(R.string.settings_module_inactive_tag)
+    }
+    Box(
+        modifier = modifier
+            .clip(ContinuousRoundedRectangle(999.dp))
+            .background(backgroundColor)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = ComposeColor.White,
+            style = MiuixTheme.textStyles.body2
+        )
+    }
+}
+
+@Composable
+private fun PreviewModeRow(dark: Boolean, onMode: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.settings_preview_palette),
+            style = MiuixTheme.textStyles.body1,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
+        )
+        Box(Modifier.width(144.dp)) {
+            TabRowWithContour(
+                tabs = listOf(stringResource(R.string.settings_light_mode), stringResource(R.string.settings_dark_mode)),
+                selectedTabIndex = if (dark) 1 else 0,
+                onTabSelected = { onMode(it == 1) },
+                height = maxOf(38.dp, with(LocalDensity.current) { 14.sp.toDp() * 1.5f + 10.dp }),
+                minWidth = 44.dp,
+                itemSpacing = 0.dp
+            )
+        }
+    }
+}
+
+@Composable
+private fun KeyboardPreview(
+    glassOverrides: GlassMaterialOverrides,
+    hyperMaterialEnabled: Boolean,
+    colorOsEffects: WeTypeColorOsMaterial.Effects?,
+    color: Int,
+    blurRadius: Int,
+    cornerRadius: Int,
+    edgeHighlightEnabled: Boolean,
+    edgeHighlightIntensity: Int,
+    style: PreviewStyle,
+    rows: Int,
+    toolbar: Boolean,
+    onCandidates: () -> Unit,
+    onKeys: () -> Unit
+) {
+    val isDark = style.dark
+    val colorOsBlurActive = colorOsEffects?.blur == true
+    val density = LocalDensity.current
+    val systemBackgroundActive = hyperMaterialEnabled || colorOsBlurActive
+    val material = remember(systemBackgroundActive, isDark, color, blurRadius, density) {
+        if (systemBackgroundActive) null else WeTypeGlassMaterial(isDark, color, blurRadius, density.density)
+    }
+    val previewEffect = remember(systemBackgroundActive, isDark, blurRadius, density) {
+        material?.previewEffect()?.asComposeRenderEffect()
+    }
+    val displayColor = when {
+        colorOsBlurActive -> WeTypeColorOsMaterial.backgroundTint(isDark)
+        hyperMaterialEnabled && glassOverrides.glass == null -> WeTypeHyperMaterial.fallbackColor(isDark)
+        material != null -> material.referenceColor
+        else -> color
+    }
+    val previewBlur = when {
+        colorOsBlurActive -> Modifier.blur(with(density) { WeTypeColorOsMaterial.BACKGROUND_BLUR_RADIUS.toDp() })
+        previewEffect != null -> Modifier.graphicsLayer { renderEffect = previewEffect }
+        material != null -> Modifier.blur(with(density) { material.previewRadius.toDp() })
+        else -> Modifier
+    }
+    val previewCornerValue = cornerRadius.coerceIn(0, WeTypeSettings.MAX_CORNER_RADIUS)
+    val previewCorner = previewCornerValue.dp
+    val previewShape = createWeTypeContinuousRoundedShape(
+        topStart = CornerSize(previewCorner),
+        topEnd = CornerSize(previewCorner),
+        bottomEnd = CornerSize(0.dp),
+        bottomStart = CornerSize(0.dp)
+    )
+    // Keep the glass blur inside the sample, above the attached mode row.
+    Box(Modifier.fillMaxWidth().clipToBounds()) {
+        Image(
+            painter = painterResource(R.drawable.natural_texture_004),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize()
+        )
+        Box(Modifier.padding(start = 10.dp, top = 12.dp, end = 10.dp).fillMaxWidth()) {
+            if (hyperMaterialEnabled) {
+                HyperMaterialPreview(
+                    overrides = glassOverrides,
+                    tintColor = color,
+                    isDark = isDark,
+                    cornerRadius = cornerRadius,
+                    modifier = Modifier.matchParentSize().clip(previewShape)
+                )
+            } else {
+                Box(Modifier.matchParentSize().clip(previewShape)) {
+                    Image(
+                        painter = painterResource(R.drawable.natural_texture_004),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize().then(previewBlur)
+                    )
+                    val coating = when {
+                        material == null -> displayColor
+                        previewEffect != null -> material.coating
+                        else -> material.fallbackTint
+                    }
+                    Box(Modifier.matchParentSize().background(ComposeColor(coating)))
+                }
+                if (material != null && edgeHighlightEnabled && edgeHighlightIntensity > 0) {
+                    val radius = with(density) { previewCorner.toPx() }
+                    val corners = remember(radius) { WeTypeCornerRadii(radius, radius, 0f, 0f) }
+                    val highlight = remember {
+                        WeTypeGlassHighlight(material, corners, edgeHighlightIntensity, localBackdrop = true)
+                    }
+                    Box(Modifier.matchParentSize().drawWithCache {
+                        highlight.updateStyle(material, corners, edgeHighlightIntensity)
+                        highlight.setBounds(0, 0, size.width.roundToInt(), size.height.roundToInt())
+                        onDrawBehind { drawIntoCanvas { highlight.draw(it.nativeCanvas) } }
+                    })
+                }
+            }
+            KeyboardSampleView(
+                style = style,
+                outerCorner = previewCorner,
+                rows = rows,
+                toolbar = toolbar,
+                onCandidates = onCandidates,
+                onKeys = onKeys,
+                modifier = Modifier.clip(previewShape)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FrostSliders(draft: AppearanceDraft, enabled: Boolean) {
+    val radii = draft.frostRadii() ?: GlassSliderParameter.startingBlurRadii()
+    listOf(R.string.settings_glass_frost_small, R.string.settings_glass_frost_large).forEachIndexed { index, title ->
+        SliderPreferenceItem(
+            title = stringResource(title), value = radii[index].toFloat(),
+            range = 0f..400f, step = 1f, enabled = enabled,
+            format = { "${it.roundToInt()} px" },
+            onValueChange = { value ->
+                val updated = radii.toMutableList().apply { this[index] = value.roundToInt() }
+                draft.glassInput[GlassOverrideField.BLUR_RADII.ordinal] = updated.joinToString(", ")
+            }
+        )
+    }
+}
+
+@Composable
+private fun GlassOverrideEditor(
+    values: List<String>,
+    enabled: Boolean,
+    onValueChange: (Int, String) -> Unit,
+    onReset: () -> Unit
+) {
+    fun read(field: GlassOverrideField) = runCatching {
+        GlassMaterialOverrides.parse(mapOf(field to values[field.ordinal]))
+    }.getOrNull()
+    val glass = read(GlassOverrideField.GLASS)?.glass
+    val radii = read(GlassOverrideField.BLUR_RADII)?.blurRadii ?: GlassSliderParameter.startingBlurRadii()
+    val bloom = read(GlassOverrideField.BLOOM)?.bloom ?: GlassSliderParameter.startingBloom()
+    val valid = GlassOverrideField.entries.all { read(it) != null }
+    MiuixSwitchWidget(
+        title = stringResource(R.string.settings_glass_custom),
+        description = stringResource(
+            if (enabled) R.string.settings_glass_custom_desc else R.string.settings_glass_unavailable
+        ),
+        checked = glass != null,
+        enabled = enabled && valid,
+        onCheckedChange = { checked ->
+            val current = GlassMaterialOverrides(glass, radii, bloom)
+            val updated = current.withGlassEnabled(checked)
+            sharedGlassFields.forEach { onValueChange(it.ordinal, updated.text(it)) }
+        }
+    )
+    if (glass == null && valid) return
+    HorizontalDivider()
+    if (glass != null) {
+        val labels = mapOf(
+            GlassSliderParameter.LIGHT_ANGLE to R.string.settings_glass_light_angle,
+            GlassSliderParameter.LIGHT_INTENSITY to R.string.settings_glass_light_intensity,
+            GlassSliderParameter.REFRACTION to R.string.settings_glass_refraction,
+            GlassSliderParameter.DEPTH to R.string.settings_glass_depth,
+            GlassSliderParameter.SPLAY to R.string.settings_glass_splay,
+            GlassSliderParameter.THICKNESS to R.string.settings_glass_thickness,
+            GlassSliderParameter.EDGE_CURVE to R.string.settings_glass_edge_curve
+        )
+        @Composable
+        fun ParameterSlider(parameter: GlassSliderParameter, bloomMode: Boolean = false) {
+            val label = stringResource(
+                if (!bloomMode && parameter == GlassSliderParameter.LIGHT_INTENSITY) R.string.settings_glass_edge_lighten
+                else if (!bloomMode && parameter == GlassSliderParameter.SPLAY) R.string.settings_glass_lighten_angle
+                else labels.getValue(parameter)
+            )
+            SliderPreferenceItem(
+                title = if (bloomMode) stringResource(R.string.settings_glass_highlight_parameter, label) else label,
+                value = if (bloomMode) parameter.readBloom(bloom) else parameter.read(glass),
+                range = parameter.range,
+                step = parameter.step,
+                enabled = enabled && valid,
+                format = { value ->
+                    when (parameter) {
+                        GlassSliderParameter.LIGHT_ANGLE, GlassSliderParameter.SPLAY -> "${value.roundToInt()}°"
+                        GlassSliderParameter.LIGHT_INTENSITY -> "${value.roundToInt()}%"
+                        GlassSliderParameter.DEPTH, GlassSliderParameter.THICKNESS -> "${value.roundToInt()} px"
+                        else -> String.format(java.util.Locale.ROOT, "%.2f", value)
+                    }
+                },
+                onValueChange = {
+                    val field = if (bloomMode) GlassOverrideField.BLOOM else GlassOverrideField.GLASS
+                    val updated = if (bloomMode) parameter.writeBloom(bloom, it) else parameter.write(glass, it)
+                    onValueChange(field.ordinal, updated.joinToString(", "))
+                }
+            )
+        }
+        GlassSliderParameter.entries.forEach { ParameterSlider(it) }
+        val unsupported = stringResource(R.string.settings_glass_unsupported)
+        SliderPreferenceItem(
+            title = stringResource(R.string.settings_glass_dispersion),
+            value = 0f, range = 0f..100f, step = 1f,
+            enabled = false, format = { unsupported }, onValueChange = {}
+        )
+        GlassSliderParameter.entries.filter { it.bloomIndex != null }.forEach {
+            ParameterSlider(it, bloomMode = true)
+        }
+    }
+    HorizontalDivider()
+    var rawExpanded by rememberSaveable { mutableStateOf(false) }
+    val showRaw = rawExpanded || !valid
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (showRaw) 90f else 0f,
+        animationSpec = tween(durationMillis = 200),
+        label = "GlassRawArrowRotation"
+    )
+    BasicComponent(
+        title = stringResource(R.string.settings_glass_raw),
+        summary = stringResource(if (showRaw) R.string.settings_glass_collapse else R.string.settings_glass_expand),
+        onClick = { rawExpanded = !rawExpanded },
+        endActions = {
+            Icon(
+                imageVector = MiuixIcons.Basic.ArrowRight,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                modifier = Modifier.size(width = 10.dp, height = 16.dp).rotate(arrowRotation)
+            )
+        }
+    )
+    if (showRaw) GlassRawOverrideEditor(values, enabled, onValueChange)
+    ArrowPreference(
+        title = stringResource(R.string.settings_glass_reset),
+        summary = stringResource(R.string.settings_glass_reset_desc),
+        onClick = onReset
+    )
+}
+
+@Composable
+private fun GlassRawOverrideEditor(
+    values: List<String>,
+    enabled: Boolean,
+    onValueChange: (Int, String) -> Unit
+) {
+    val titles = listOf(R.string.settings_glass_params, R.string.settings_glass_blur,
+        R.string.settings_glass_bloom, R.string.settings_glass_type)
+    val descriptions = listOf(R.string.settings_glass_params_desc, R.string.settings_glass_blur_desc,
+        R.string.settings_glass_bloom_desc, R.string.settings_glass_type_desc)
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Text(
+            text = stringResource(R.string.settings_glass_raw_summary),
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+        )
+        sharedGlassFields.filter { it != GlassOverrideField.MATERIAL_TYPE }.forEach { field ->
+            val index = field.ordinal
+            val valid = GlassMaterialOverrides.isValid(field, values[index])
+            Column(Modifier.fillMaxWidth().padding(top = 16.dp).alpha(if (enabled) 1f else 0.38f)) {
+                Text(stringResource(titles[index]), style = MiuixTheme.textStyles.main)
+                Text(stringResource(descriptions[index]), style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                Spacer(Modifier.height(8.dp))
+                TextField(
+                    value = values[index],
+                    enabled = enabled,
+                    onValueChange = { if (it.length <= 4096) onValueChange(index, it) },
+                    label = stringResource(R.string.settings_glass_default),
+                    singleLine = field == GlassOverrideField.MATERIAL_TYPE || field == GlassOverrideField.BLUR_RADII,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!valid) {
+                    Text(stringResource(R.string.settings_glass_invalid), color = MiuixTheme.colorScheme.error,
+                        style = MiuixTheme.textStyles.body2)
+                }
+            }
+        }
+    }
+
+}
+
+
+@Composable
+private fun HyperMaterialPreview(
+    overrides: GlassMaterialOverrides,
+    tintColor: Int,
+    isDark: Boolean,
+    cornerRadius: Int,
+    modifier: Modifier
+) {
+    key(overrides) {
+        AndroidView(
+            modifier = modifier,
+            factory = { context -> HyperMaterialPreviewLayout(context, overrides) },
+            update = { it.updateStyle(isDark, cornerRadius, tintColor) },
+            onRelease = { it.releaseMaterial() }
+        )
+    }
+}
+
+private class HyperMaterialPreviewLayout(context: Context, overrides: GlassMaterialOverrides) : FrameLayout(context) {
+    private val backdrop = ImageView(context).apply {
+        setImageResource(R.drawable.natural_texture_004)
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val panel = FrameLayout(context)
+    private val material = WeTypeHyperMaterial(panel, overrides, sampleBehindWindow = false)
+    private var isDark = false
+    private var cornerRadius = 0
+    private var tintColor = Color.TRANSPARENT
+    private var outlineGeometry: Triple<Int, Int, WeTypeCornerRadii>? = null
+    private var outlinePath: Path? = null
+
+    init {
+        clipChildren = false
+        clipToPadding = false
+        // Native siblings give MIUI a local sampling source before the material RenderNode.
+        addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        panel.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outlinePath?.let(outline::setPath)
+            }
+        }
+        panel.clipToOutline = true
+    }
+
+    fun updateStyle(isDark: Boolean, cornerRadius: Int, tintColor: Int) {
+        this.isDark = isDark
+        this.cornerRadius = cornerRadius
+        this.tintColor = tintColor
+        renderMaterial()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        renderMaterial()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        // The expanded effect sibling must never determine this preview's size.
+        backdrop.layout(0, 0, width, height)
+        panel.layout(0, 0, width, height)
+        renderMaterial()
+    }
+
+    private fun renderMaterial() {
+        if (!isAttachedToWindow || width <= 0 || height <= 0) return
+        val radius = cornerRadius * resources.displayMetrics.density
+        val radii = WeTypeCornerRadii(radius, radius, 0f, 0f)
+        val geometry = Triple(width, height, radii)
+        if (outlineGeometry != geometry) {
+            outlinePath = createWeTypeContinuousRoundedPath(width.toFloat(), height.toFloat(), radii)
+            outlineGeometry = geometry
+            panel.invalidateOutline()
+        }
+        if (material.apply(isDark, tintColor)) material.updateGeometry(radii)
+        else panel.setBackgroundColor(WeTypeHyperMaterial.fallbackColor(isDark))
+    }
+
+    fun releaseMaterial() = material.clear()
+
+    override fun onDetachedFromWindow() {
+        material.clear()
+        super.onDetachedFromWindow()
+    }
+}
+
+
+@Composable
+private fun IconShapePreferenceItem(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onReset: () -> Unit
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    // 设置界面也会以 ComponentDialog 形式渲染在宿主进程中，此时没有 ActivityResultRegistryOwner，
+    // 文件选择改由宿主 Activity 发起，结果经 HostActivityResultBridge 回传。
+    val registryOwner = LocalActivityResultRegistryOwner.current
+    val hostActivity = remember(context) { context.findHostActivity() }
+
+    fun applyPickedSvg(uri: Uri?) {
+        val text = uri?.let { picked ->
+            runCatching {
+                context.contentResolver.openInputStream(picked)
+                    ?.use { stream -> stream.readBytes().decodeToString() }
+            }.getOrNull()
+        }
+        val paths = text?.let(SvgPathImporter::extractPaths).orEmpty()
+        if (paths.isEmpty()) {
+            Toast.makeText(
+                context,
+                R.string.settings_icon_shape_import_empty,
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        // Keep the document: extracting only d would discard transforms and fill rules.
+        onValueChange(requireNotNull(text))
+        Toast.makeText(
+            context,
+            resources.getString(R.string.settings_icon_shape_imported, paths.size),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    val svgPicker = registryOwner?.let {
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            applyPickedSvg(uri)
+        }
+    }
+    val hostSvgLauncher: (() -> Unit)? = if (svgPicker == null && hostActivity != null) {
+        {
+            val requestCode = HostActivityResultBridge.register { resultCode, uri ->
+                if (resultCode == Activity.RESULT_OK) applyPickedSvg(uri)
+            }
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            runCatching { hostActivity.startActivityForResult(intent, requestCode) }
+                .onFailure { error ->
+                    HostActivityResultBridge.dispatch(requestCode, Activity.RESULT_CANCELED, null)
+                    Toast.makeText(
+                        context,
+                        error.message ?: error.javaClass.simpleName,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+        }
+    } else {
+        null
+    }
+    val launchSvgPicker: (() -> Unit)? = when {
+        svgPicker != null -> ({ svgPicker.launch(arrayOf("image/svg+xml", "image/*")) })
+        hostSvgLauncher != null -> hostSvgLauncher
+        else -> null
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.settings_icon_shape_title),
+            style = MiuixTheme.textStyles.main
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.settings_icon_shape_desc),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = MiuixTheme.textStyles.body2
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        TextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = stringResource(R.string.settings_icon_shape_label),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        if (launchSvgPicker != null) {
+            BasicComponent(
+                title = stringResource(R.string.settings_icon_shape_import),
+                titleColor = BasicComponentDefaults.titleColor(
+                    color = MiuixTheme.colorScheme.primary
+                ),
+                onClick = launchSvgPicker
+            )
+        }
+        BasicComponent(
+            title = stringResource(R.string.settings_icon_shape_reset),
+            titleColor = BasicComponentDefaults.titleColor(
+                color = MiuixTheme.colorScheme.primary
+            ),
+            onClick = onReset
+        )
+    }
+}
+
+@Composable
+private fun ColorPreferenceItem(
+    title: String,
+    color: Int,
+    isDark: Boolean,
+    followsOtherMode: Boolean,
+    sourceColor: Int,
+    enabled: Boolean = true,
+    onColorChange: (Int, Boolean) -> Unit
+) {
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedColor by rememberSaveable { mutableIntStateOf(color) }
+    var followingDraft by rememberSaveable { mutableStateOf(followsOtherMode) }
+    var hexInput by rememberSaveable { mutableStateOf(formatArgb(color)) }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val parsedColor = parseEditorColor(hexInput, selectedColor)
+    val followTitle = stringResource(
+        if (isDark) R.string.settings_color_follow_light else R.string.settings_color_follow_dark
+    )
+    val displayedColor = if (followingDraft) sourceColor else selectedColor
+
+    fun dismiss() {
+        keyboardController?.hide()
+        showDialog = false
+    }
+
+    ArrowPreference(
+        title = title,
+        enabled = enabled,
+        summary = if (followsOtherMode) {
+            stringResource(R.string.settings_color_follow_summary, formatArgb(color), followTitle)
+        } else {
+            formatArgb(color)
+        },
+        startAction = {
+            ColorSwatch(
+                color = color,
+                modifier = Modifier.padding(end = 16.dp).size(36.dp)
+            )
+        },
+        onClick = {
+            selectedColor = color
+            followingDraft = followsOtherMode
+            hexInput = formatArgb(color)
+            showDialog = true
+        }
+    )
+
+    OverlayDialog(
+        show = showDialog,
+        title = title,
+        onDismissRequest = ::dismiss
+    ) {
+        // The dialog handles IME insets; only the editor scrolls so its actions stay visible.
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                SwitchPreference(
+                    checked = followingDraft,
+                    onCheckedChange = { following ->
+                        if (!following) {
+                            selectedColor = sourceColor
+                            hexInput = formatArgb(sourceColor)
+                        }
+                        keyboardController?.hide()
+                        followingDraft = following
+                    },
+                    title = followTitle,
+                    summary = stringResource(R.string.settings_color_follow_description),
+                    insideMargin = PaddingValues(vertical = 8.dp)
+                )
+                ColorSwatch(
+                    color = displayedColor,
+                    modifier = Modifier.fillMaxWidth().height(32.dp)
+                )
+                if (followingDraft) {
+                    Text(
+                        text = formatArgb(sourceColor),
+                        style = MiuixTheme.textStyles.body1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                } else {
+                    ColorPalette(
+                        color = ComposeColor(selectedColor),
+                        onColorChanged = { value ->
+                            selectedColor = value.toArgb()
+                            hexInput = formatArgb(selectedColor)
+                        },
+                        showPreview = false
+                    )
+                    TextField(
+                        value = hexInput,
+                        onValueChange = { raw ->
+                            val sanitized = sanitizeHexColorInput(raw) ?: return@TextField
+                            hexInput = sanitized
+                            parseEditorColor(sanitized, selectedColor)?.let { selectedColor = it }
+                        },
+                        label = stringResource(R.string.settings_color_hex_label),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = stringResource(
+                            if (parsedColor == null) R.string.settings_color_hex_invalid
+                            else R.string.settings_color_hex_helper
+                        ),
+                        color = if (parsedColor == null) MiuixTheme.colorScheme.error
+                            else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = MiuixTheme.textStyles.body2
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TextButton(
+                    text = stringResource(R.string.settings_cancel),
+                    onClick = ::dismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    text = stringResource(R.string.settings_confirm),
+                    onClick = {
+                        if (followingDraft) onColorChange(sourceColor, true)
+                        else parsedColor?.let { onColorChange(it, false) }
+                        dismiss()
+                    },
+                    enabled = followingDraft || parsedColor != null,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorSwatch(color: Int, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(ContinuousRoundedRectangle(10.dp))
+            .drawWithCache {
+                val tileSize = 6.dp.toPx()
+                onDrawBehind {
+                    drawRect(ComposeColor(0xFFF2F2F2))
+                    val columns = (size.width / tileSize).toInt() + 1
+                    val rows = (size.height / tileSize).toInt() + 1
+                    for (row in 0 until rows) {
+                        for (column in 0 until columns) {
+                            if ((row + column) % 2 == 0) {
+                                drawRect(
+                                    color = ComposeColor(0xFFBDBDBD),
+                                    topLeft = Offset(column * tileSize, row * tileSize),
+                                    size = Size(tileSize, tileSize)
+                                )
+                            }
+                        }
+                    }
+                    drawRect(ComposeColor(color))
+                }
+            }
+            .border(1.dp, MiuixTheme.colorScheme.outline, ContinuousRoundedRectangle(10.dp))
+    )
+}
+
+@Composable
+private fun MarginSlider(title: Int, value: Int, onValueChange: (Int) -> Unit) {
+    SliderPreferenceItem(
+        title = stringResource(title),
+        value = value.toFloat(),
+        range = 0f..64f,
+        step = 1f,
+        format = { "${it.roundToInt()} dp" },
+        onValueChange = { onValueChange(it.roundToInt()) }
+    )
+}
+
+@Composable
+private fun SliderPreferenceItem(
+    title: String,
+    value: Int,
+    max: Int,
+    enabled: Boolean = true,
+    onValueChange: (Int) -> Unit
+) = SliderPreferenceItem(
+    title = title,
+    value = value.toFloat(),
+    range = 0f..max.toFloat(),
+    step = 1f,
+    enabled = enabled,
+    format = { it.roundToInt().toString() },
+    onValueChange = { onValueChange(it.roundToInt()) }
+)
+
+@Composable
+private fun SliderPreferenceItem(
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    step: Float,
+    enabled: Boolean = true,
+    format: (Float) -> String,
+    onValueChange: (Float) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.38f)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.main,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = format(value),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = MiuixTheme.textStyles.main
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Slider(
+            enabled = enabled,
+            value = value.coerceIn(range),
+            onValueChange = { onValueChange(((it / step).roundToInt() * step).coerceIn(range)) },
+            valueRange = range,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = title }
+        )
+    }
+}
+
+@Composable
+private fun MiuixSwitchWidget(
+    title: String,
+    description: String? = null,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val toggleAction = {
+        if (enabled) onCheckedChange(!checked)
+    }
+
+    BasicComponent(
+        title = title,
+        modifier = Modifier.alpha(if (enabled) 1f else 0.38f),
+        enabled = enabled,
+        summary = description,
+        onClick = toggleAction,
+        endActions = {
+            Switch(
+                enabled = enabled,
+                checked = checked,
+                onCheckedChange = onCheckedChange
+            )
+        }
+    )
+}
+
+private fun formatArgb(color: Int): String = String.format("#%08X", color)
+
+private fun sanitizeHexColorInput(input: String): String? {
+    val trimmed = input.trim()
+    val body = trimmed.removePrefix("#")
+    if (body.length > 8 || !body.matches(Regex("^[0-9a-fA-F]*$"))) {
+        return null
+    }
+    return trimmed
+}
+
+private fun parseEditorColor(input: String, currentColor: Int): Int? {
+    val body = input.trim().removePrefix("#")
+    val parsed = when (body.length) {
+        6, 8 -> runCatching { Color.parseColor("#$body") }.getOrNull()
+        else -> null
+    } ?: return null
+    return if (body.length == 6) {
+        (currentColor and 0xFF000000.toInt()) or (parsed and 0xFFFFFF)
+    } else {
+        parsed
+    }
+}

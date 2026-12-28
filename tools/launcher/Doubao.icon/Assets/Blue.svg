@@ -1,0 +1,20 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="button" x1="0.3" x2="0.6" y1="0" y2="1">
+ <stop offset="0" stop-color="#5CD5FF"/><stop offset="0.4" stop-color="#3083FF"/>
+ <stop offset="0.8" stop-color="#1651F4"/><stop offset="1" stop-color="#327CFF"/>
+</linearGradient>
+<linearGradient id="rim" x1="0.1" x2="0.4" y1="0" y2="1">
+ <stop offset="0" stop-color="#FFFFFF" stop-opacity=".95"/>
+ <stop offset=".48" stop-color="#CFFFFF" stop-opacity=".07"/>
+ <stop offset="1" stop-color="#87D9FF" stop-opacity=".78"/>
+</linearGradient>
+<linearGradient id="shine" x1=".25" x2=".5" y1="0" y2=".96">
+ <stop offset="0" stop-color="#FFFFFF" stop-opacity=".38"/>
+ <stop offset="1" stop-color="#CBF2FF" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<circle cx="512" cy="512" r="159" fill="url(#button)"/>
+<circle cx="512" cy="512" r="153" fill="none" stroke-width="7" stroke="url(#rim)"/>
+<path d="M370 500 C381 362,550 317,640 441 C560 455,470 530,370 500Z" fill="url(#shine)"/>
+</svg>

@@ -1,0 +1,188 @@
+package io.github.diandd.douimehook.wetype.settings
+
+import android.util.JsonReader
+import android.util.JsonToken
+import android.util.JsonWriter
+import androidx.core.graphics.PathParser
+import io.github.diandd.douimehook.wetype.graphics.SvgPathImporter
+import io.github.diandd.douimehook.wetype.graphics.SvgPathNormalizer
+import io.github.diandd.douimehook.wetype.settings.WeTypeSettings.Profiles
+import io.github.diandd.douimehook.wetype.settings.WeTypeSettings.Snapshot
+import java.io.StringReader
+import java.io.StringWriter
+
+/** Only the two appearance profiles are portable. Never read a clipboard string as preferences. */
+internal object ThemeJson {
+    private const val FORMAT = "douime-theme"
+    private const val VERSION = 1
+    // Leave room for ClipData metadata and UTF-16 expansion in the clipboard transaction.
+    const val MAX_CHARS = 256 * 1024
+    class UnsupportedVersion : IllegalArgumentException()
+    class TooLarge : IllegalArgumentException()
+
+    fun encode(light: Snapshot, dark: Snapshot): String {
+        validate(Profiles(light, dark))
+        val out = StringWriter()
+        JsonWriter(out).use { json ->
+            json.beginObject()
+            json.name("format").value(FORMAT)
+            json.name("schemaVersion").value(VERSION.toLong())
+            json.name("light").profile(light)
+            json.name("dark").profile(dark)
+            json.endObject()
+        }
+        if (out.buffer.length > MAX_CHARS) throw TooLarge()
+        return out.toString()
+    }
+
+    private fun color(value: Int) = "#" + value.toUInt().toString(16).padStart(8, '0').uppercase()
+
+    private fun JsonWriter.profile(s: Snapshot) {
+        beginObject()
+        name("backgroundColor").value(color(s.backgroundColor))
+        name("blurRadius").value(s.blurRadius.toLong())
+        name("cornerRadius").value(s.cornerRadius.toLong())
+        name("keyCornerRadius").value(s.keyCornerRadius.toLong())
+        name("edgeHighlightEnabled").value(s.edgeHighlightEnabled)
+        name("edgeHighlightIntensity").value(s.edgeHighlightIntensity.toLong())
+        name("candidateBackgroundAlpha").value(s.candidateBackgroundAlpha.toLong())
+        name("candidateBackgroundCorner").value(s.candidateBackgroundCorner as Number)
+        name("candidateBackgroundLeftMarginDp").value(s.candidateBackgroundLeftMarginDp.toLong())
+        name("candidatePinyinLeftMarginDp").value(s.candidatePinyinLeftMarginDp.toLong())
+        name("appearanceColors").beginObject()
+        for ((id, value) in s.appearanceColors.toSortedMap()) name(id).value(color(value))
+        endObject()
+        name("followingColors").beginArray()
+        s.followingColors.sorted().forEach { value(it) }
+        endArray()
+        name("toolbarIconBgOpacity").value(s.toolbarIconBgOpacity.toLong())
+        name("customIconPath").value(s.customIconPath)
+        name("iconScale").value(s.iconScale as Number)
+        name("hyperMaterialEnabled").value(s.hyperMaterialEnabled)
+        name("glassOverrides").beginObject()
+        val g = s.glassOverrides
+        fun array(key: String, values: List<Number>?) {
+            if (values == null) return
+            name(key).beginArray()
+            for (number in values) value(number)
+            endArray()
+        }
+        array("glass", g.glass)
+        array("blurRadii", g.blurRadii)
+        array("bloom", g.bloom)
+        g.materialType?.let { name("materialType").value(it.toLong()) }
+        endObject()
+        endObject()
+    }
+
+    fun decode(source: String): Profiles {
+        if (source.length > MAX_CHARS) throw TooLarge()
+        val top = JsonReader(StringReader(source)).use {
+            val root = it.readObject(0)
+            require(it.peek() == JsonToken.END_DOCUMENT)
+            root
+        }
+        require(top["format"] == FORMAT)
+        if (top["schemaVersion"] != VERSION) throw UnsupportedVersion()
+        require(top.keys == setOf("format", "schemaVersion", "light", "dark"))
+        val loaded = Profiles(profile(top["light"]), profile(top["dark"]))
+        // Validate both original profiles before resolving conflicting legacy layout values.
+        validate(loaded)
+        return loaded.withSharedAppearance()
+    }
+
+    // Bounded schema: the deepest object is appearanceColors or glassOverrides.
+    private fun JsonReader.readObject(depth: Int): Map<String, Any> {
+        require(depth <= 2)
+        val entries = mutableMapOf<String, Any>()
+        beginObject()
+        while (hasNext()) {
+            val key = nextName()
+            require(key !in entries && entries.size < 24)
+            entries[key] = when (peek()) {
+                JsonToken.BEGIN_OBJECT -> readObject(depth + 1)
+                JsonToken.BEGIN_ARRAY -> {
+                    val items = mutableListOf<Any>()
+                    beginArray()
+                    while (hasNext()) {
+                        require(items.size < 42)
+                        items.add(scalar())
+                    }
+                    endArray()
+                    items
+                }
+                else -> scalar()
+            }
+        }
+        endObject()
+        return entries
+    }
+
+    private fun JsonReader.scalar(): Any = when (peek()) {
+        JsonToken.STRING -> nextString()
+        JsonToken.BOOLEAN -> nextBoolean()
+        JsonToken.NUMBER -> {
+            val raw = nextString()
+            raw.toIntOrNull() ?: raw.toFloat().also { require(it.isFinite()) }
+        }
+        else -> throw IllegalArgumentException()
+    }
+
+    private val argb = Regex("#[0-9a-fA-F]{8}")
+    private fun parseColor(value: Any?): Int {
+        require(value is String && argb.matches(value))
+        return value.substring(1).toLong(16).toInt()
+    }
+
+    private fun profile(value: Any?): Snapshot {
+        val obj = value as Map<*, *>
+        require(obj.size == 17)
+        val colors = (obj["appearanceColors"] as Map<*, *>).entries.associate {
+            (it.key as String) to parseColor(it.value)
+        }
+        val following = (obj["followingColors"] as List<*>).map { it as String }
+        require(following.distinct().size == following.size)
+        val g = obj["glassOverrides"] as Map<*, *>
+        require(g.keys.all { it in setOf("glass", "blurRadii", "bloom", "materialType") })
+        fun floats(key: String) = (g[key] as List<*>?)?.map { (it as Number).toFloat() }
+        return Snapshot(
+            backgroundColor = parseColor(obj["backgroundColor"]),
+            blurRadius = obj["blurRadius"] as Int,
+            cornerRadius = obj["cornerRadius"] as Int,
+            keyCornerRadius = obj["keyCornerRadius"] as Int,
+            edgeHighlightEnabled = obj["edgeHighlightEnabled"] as Boolean,
+            edgeHighlightIntensity = obj["edgeHighlightIntensity"] as Int,
+            candidateBackgroundAlpha = obj["candidateBackgroundAlpha"] as Int,
+            candidateBackgroundCorner = (obj["candidateBackgroundCorner"] as Number).toFloat(),
+            candidateBackgroundLeftMarginDp = obj["candidateBackgroundLeftMarginDp"] as Int,
+            candidatePinyinLeftMarginDp = obj["candidatePinyinLeftMarginDp"] as Int,
+            appearanceColors = colors,
+            toolbarIconBgOpacity = obj["toolbarIconBgOpacity"] as Int,
+            customIconPath = obj["customIconPath"] as String,
+            iconScale = (obj["iconScale"] as Number).toFloat(),
+            hyperMaterialEnabled = obj["hyperMaterialEnabled"] as Boolean,
+            glassOverrides = GlassMaterialOverrides(floats("glass"),
+                (g["blurRadii"] as List<*>?)?.map { it as Int }, floats("bloom"), g["materialType"] as Int?),
+            followingColors = following.toSet()
+        )
+    }
+
+    private fun validate(profiles: Profiles) {
+        // Reject invalid ranges, unknown colors and cycles instead of silently clipping a theme.
+        require(WeTypeSettings.run { profiles.normalized() } == profiles)
+        for (s in listOf(profiles.light, profiles.dark)) {
+            val source = s.customIconPath
+            if (source.isBlank()) continue
+            if (source.length > MAX_CHARS) throw TooLarge()
+            val paths = if (source.trimStart().startsWith('<')) {
+                require(!source.contains("<!DOCTYPE", ignoreCase = true))
+                SvgPathImporter.extractPaths(source).map { it.pathData }
+            } else source.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            require(paths.isNotEmpty())
+            for (data in paths) {
+                require(data.trimStart().firstOrNull()?.lowercaseChar() == 'm')
+                requireNotNull(PathParser.createPathFromPathData(SvgPathNormalizer.normalize(data)))
+            }
+        }
+    }
+}

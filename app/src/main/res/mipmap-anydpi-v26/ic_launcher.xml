@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome>
+        <!-- 专色图标只使用透明度。给五官和交叉创可贴留出镂空。 -->
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M29,59 C28,47 28,36 36,30 C42,25 52,24.5 56,29 C62,28.5 67.5,35 67.5,45 C67.5,50 66.5,56 64.5,61 L57,62 L57,64 C56,70 44,69 44,64 L44,62 L31,61 Q29,61 29,59 Z M38,47 C42,39 49,34 55,34 C60,37 64,41 64,46 C64,54 59.5,59.5 52,59.5 C44,59.5 39,54 38,47 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M43.5,46 a2,2.5 0,1 0,4 0 a2,2.5 0,1 0,-4 0 M56,46 a2,2.5 0,1 0,4 0 a2,2.5 0,1 0,-4 0 M47,52 Q52,54 57,52 C56,57.5 48,57.5 47,52 Z M32,73 Q34,68 41,66 C44,72 56,72 59,66 L60.5,67 Q58,74 63,79 Q46,85 32,73 Z" />
+            <path
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeWidth="2.5"
+                android:pathData="M71,47 V49 M75,43 V53 M79,45 V51 M83,47 V49" />
+            <group
+                android:pivotX="54"
+                android:pivotY="54"
+                android:scaleX="0.94"
+                android:scaleY="0.94">
+                <path
+                    android:fillColor="#FFFFFFFF"
+                    android:fillType="evenOdd"
+                    android:pathData="M64,66 L66,64 Q67.5,62.5 69,64 L71.5,66.5 L74,64 Q75.5,62.5 77,64 L79,66 Q80.5,67.5 79,69 L76.5,71.5 L79,74 Q80.5,75.5 79,77 L77,79 Q75.5,80.5 74,79 L71.5,76.5 L69,79 Q67.5,80.5 66,79 L64,77 Q62.5,75.5 64,74 L66.5,71.5 L64,69 Q62.5,67.5 64,66 Z M71.5,68.5 L74.5,71.5 L71.5,74.5 L68.5,71.5 Z" />
+            </group>
+        </vector>
+    </monochrome>
+</adaptive-icon>
