@@ -8,10 +8,32 @@ import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
 internal object WeTypeThemeMode {
     @Volatile private var dark: Boolean? = null
     @Volatile private var search = false
+    @Volatile private var lastNightMask = Configuration.UI_MODE_NIGHT_UNDEFINED
+
     fun install() {
-        WeTypeSettings.setHostDarkModeProvider { if (search) true else dark }
+        WeTypeSettings.setHostDarkModeProvider {
+            if (search) true else dark ?: when (lastNightMask) {
+                Configuration.UI_MODE_NIGHT_YES -> true
+                Configuration.UI_MODE_NIGHT_NO -> false
+                else -> null
+            }
+        }
     }
-    fun reset() { dark = null }
+
+    fun syncSystem(configuration: Configuration) {
+        val night = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (night == Configuration.UI_MODE_NIGHT_UNDEFINED || night == lastNightMask) return
+        val previous = lastNightMask
+        lastNightMask = night
+        if (previous != Configuration.UI_MODE_NIGHT_UNDEFINED) reset()
+    }
+
+    fun reset(configuration: Configuration? = null) {
+        val mask = configuration?.uiMode?.and(Configuration.UI_MODE_NIGHT_MASK)
+        if (mask != null && mask != Configuration.UI_MODE_NIGHT_UNDEFINED) lastNightMask = mask
+        dark = null
+        WeTypeWindowHooks.requestThemeRefresh()
+    }
     fun observe(mode: Boolean?) {
         if (mode != null && dark != mode) {
             dark = mode

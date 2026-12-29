@@ -38,6 +38,8 @@ internal class DoubaoKeyFaces {
         val height = bottom - top
         // A host may use a full-height letter slot even when a hint is present.
         // The hint belongs only to the current drawing of this particular cap.
+        var caption = KeyCaption.OTHER
+        var dimArrow = false
         var hasSwipeHint = false
         var insetY = 0
         val visualTop get() = top + insetY
@@ -52,6 +54,7 @@ internal class DoubaoKeyFaces {
     }
 
     private val keys = ArrayList<Face>(48)
+    val visibleFaces: List<Face> get() = keys
     private val held = HashMap<Int, Face>()
     private var rebuilding = false
     private var fading = false
@@ -80,6 +83,8 @@ internal class DoubaoKeyFaces {
         }
         val key = face ?: Face(left, top, right, bottom).also { keys.add(it) }
         key.hasSwipeHint = false
+        key.caption = KeyCaption.OTHER
+        key.dimArrow = false
         key.insetY = insetY
         key.radius = radius
         key.visible = true
@@ -97,7 +102,7 @@ internal class DoubaoKeyFaces {
 
     fun at(x: Float, y: Float): Face? = keys.lastOrNull { it.visible && it.contains(x, y) }
 
-    private fun hit(x: Float, y: Float): Face? {
+    fun hit(x: Float, y: Float): Face? {
         at(x, y)?.let { return it }
         var best: Face? = null
         var distance = Float.MAX_VALUE

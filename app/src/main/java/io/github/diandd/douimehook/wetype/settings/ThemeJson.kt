@@ -11,24 +11,31 @@ import io.github.diandd.douimehook.wetype.settings.WeTypeSettings.Snapshot
 import java.io.StringReader
 import java.io.StringWriter
 
-/** Only the two appearance profiles are portable. Never read a clipboard string as preferences. */
+/** Only export appearance and keyboard options. Device state and editor contents stay local. */
 internal object ThemeJson {
     private const val FORMAT = "douime-theme"
-    private const val VERSION = 1
+    private const val VERSION = 2
     // Leave room for ClipData metadata and UTF-16 expansion in the clipboard transaction.
     const val MAX_CHARS = 256 * 1024
     class UnsupportedVersion : IllegalArgumentException()
     class TooLarge : IllegalArgumentException()
 
-    fun encode(light: Snapshot, dark: Snapshot): String {
-        validate(Profiles(light, dark))
+    fun encode(profiles: Profiles): String {
+        validate(profiles)
         val out = StringWriter()
         JsonWriter(out).use { json ->
             json.beginObject()
             json.name("format").value(FORMAT)
             json.name("schemaVersion").value(VERSION.toLong())
-            json.name("light").profile(light)
-            json.name("dark").profile(dark)
+            json.name("light").profile(profiles.light)
+            json.name("dark").profile(profiles.dark)
+            json.name("keyboard").beginObject()
+            json.name("appleKeySounds").value(profiles.appleKeySounds)
+            json.name("numberPadFirst").value(profiles.numberPadFirst)
+            json.name("numberBackLeft").value(profiles.numberBackLeft)
+            json.name("emojiKey").value(profiles.emojiKey)
+            json.name("undoDeletes").value(profiles.undoDeletes)
+            json.endObject()
             json.endObject()
         }
         if (out.buffer.length > MAX_CHARS) throw TooLarge()
@@ -75,7 +82,7 @@ internal object ThemeJson {
         endObject()
     }
 
-    fun decode(source: String): Profiles {
+    fun decode(source: String, current: Profiles): Profiles {
         if (source.length > MAX_CHARS) throw TooLarge()
         val top = JsonReader(StringReader(source)).use {
             val root = it.readObject(0)
@@ -83,9 +90,29 @@ internal object ThemeJson {
             root
         }
         require(top["format"] == FORMAT)
-        if (top["schemaVersion"] != VERSION) throw UnsupportedVersion()
-        require(top.keys == setOf("format", "schemaVersion", "light", "dark"))
-        val loaded = Profiles(profile(top["light"]), profile(top["dark"]))
+        val fields = setOf("format", "schemaVersion", "light", "dark")
+        val keyboard = when (top["schemaVersion"]) {
+            1 -> {
+                // Version 1 contained only appearance. Preserve the current switches.
+                require(top.keys == fields)
+                current
+            }
+            VERSION -> {
+                require(top.keys == fields + "keyboard")
+                val settings = top["keyboard"] as Map<*, *>
+                require(settings.keys == setOf("appleKeySounds", "numberPadFirst",
+                    "numberBackLeft", "emojiKey", "undoDeletes"))
+                current.copy(
+                    appleKeySounds = settings["appleKeySounds"] as Boolean,
+                    numberPadFirst = settings["numberPadFirst"] as Boolean,
+                    numberBackLeft = settings["numberBackLeft"] as Boolean,
+                    emojiKey = settings["emojiKey"] as Boolean,
+                    undoDeletes = settings["undoDeletes"] as Boolean
+                )
+            }
+            else -> throw UnsupportedVersion()
+        }
+        val loaded = keyboard.copy(light = profile(top["light"]), dark = profile(top["dark"]))
         // Validate both original profiles before resolving conflicting legacy layout values.
         validate(loaded)
         return loaded.withSharedAppearance()

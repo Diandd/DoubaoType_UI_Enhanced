@@ -13,9 +13,9 @@ android {
         applicationId = "io.github.diandd.douimehook"
         minSdk = 31
         targetSdk = 37
-        // Track the upstream base in versionName, keep our own monotonic install sequence.
-        versionCode = 66
-        versionName = "1.30.0"
+        // The fourth version component tracks fixes to this port of the upstream release.
+        versionCode = 67
+        versionName = "1.30.0.1"
     }
 
     buildTypes {

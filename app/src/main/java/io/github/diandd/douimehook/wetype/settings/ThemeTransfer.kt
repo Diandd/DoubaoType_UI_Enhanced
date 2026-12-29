@@ -12,8 +12,7 @@ internal object ThemeTransfer {
     @StringRes
     fun export(context: Context, current: () -> Profiles): Int {
         val text = try {
-            val profiles = current()
-            ThemeJson.encode(profiles.light, profiles.dark)
+            ThemeJson.encode(current())
         } catch (_: ThemeJson.TooLarge) {
             return R.string.settings_theme_too_large
         } catch (_: Exception) {
@@ -30,12 +29,12 @@ internal object ThemeTransfer {
 
     // Build both drafts before committing. Only replace the live preview after a successful save.
     @StringRes
-    fun importProfiles(context: Context, source: String, prepare: (Profiles) -> (() -> Unit)): Int? {
+    fun importProfiles(
+        context: Context, source: String, current: Profiles, prepare: (Profiles) -> (() -> Unit)
+    ): Int? {
         if (source.length > ThemeJson.MAX_CHARS) return R.string.settings_theme_too_large
         val profiles = try {
-            // A shared visual theme must not silently enable or disable key sounds.
-            val current = WeTypeSettings.readProfiles(context)
-            ThemeJson.decode(source).copy(appleKeySounds = current.appleKeySounds)
+            ThemeJson.decode(source, current)
         } catch (_: ThemeJson.UnsupportedVersion) {
             return R.string.settings_theme_unsupported
         } catch (_: Exception) {

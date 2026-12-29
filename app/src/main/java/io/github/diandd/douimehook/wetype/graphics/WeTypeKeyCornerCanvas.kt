@@ -21,6 +21,12 @@ internal class WeTypeKeyCornerCanvas : Canvas() {
     private val contourBounds = RectF()
     private var contourPathAtOrigin = false
 
+    // Reuse the cap path when cropping a native two-row action to one row.
+    fun clipAtOrigin(canvas: Canvas, width: Float, height: Float, radius: Float) {
+        if (radius > 0f) canvas.clipPath(paths.getGeometry(width, height, radius))
+        else canvas.clipRect(0f, 0f, width, height)
+    }
+
     override fun drawRoundRect(rect: RectF, rx: Float, ry: Float, paint: Paint) {
         drawRoundRect(rect.left, rect.top, rect.right, rect.bottom, rx, ry, paint)
     }

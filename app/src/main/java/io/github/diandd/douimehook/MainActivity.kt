@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import io.github.diandd.douimehook.ui.KeyboardSample
 import io.github.diandd.douimehook.ui.KeyboardSampleView
+import io.github.diandd.douimehook.ui.NumberPadOrder
 import io.github.diandd.douimehook.ui.PreviewStyle
 import io.github.diandd.douimehook.wetype.settings.ICON_COLOR_GROUP_ID
 import androidx.compose.foundation.background
@@ -727,6 +728,10 @@ private fun WeTypeSettingsScreen(
     }
 
     var appleKeySounds by rememberSaveable { mutableStateOf(profiles.appleKeySounds) }
+    var numberPadFirst by rememberSaveable { mutableStateOf(profiles.numberPadFirst) }
+    var numberBackLeft by rememberSaveable { mutableStateOf(profiles.numberBackLeft) }
+    var emojiKey by rememberSaveable { mutableStateOf(profiles.emojiKey) }
+    var undoDeletes by rememberSaveable { mutableStateOf(profiles.undoDeletes) }
     val colorOsMaterialSupported = remember { WeTypeColorOsMaterial.isSupported }
     val glassSupported = remember { WeTypeHyperMaterial.areGlassOverridesAvailable() }
     val parsedGlassOverrides = draft.parsedGlassOverrides()
@@ -784,6 +789,19 @@ private fun WeTypeSettingsScreen(
         }
     }
 
+    fun keyboardDraft() = profiles.copy(
+        appleKeySounds = appleKeySounds,
+        numberPadFirst = numberPadFirst,
+        numberBackLeft = numberBackLeft,
+        emojiKey = emojiKey,
+        undoDeletes = undoDeletes
+    )
+
+    fun currentProfiles() = keyboardDraft().copy(
+        light = lightDraft.toSnapshot(),
+        dark = darkDraft.toSnapshot()
+    )
+
     fun saveSettings(): Boolean {
         for ((isDark, profileDraft) in listOf(false to lightDraft, true to darkDraft)) {
             val error = profileDraft.validationError()
@@ -801,11 +819,7 @@ private fun WeTypeSettingsScreen(
         }
         return WeTypeSettings.save(
             context = preferencesContext,
-            profiles = WeTypeSettings.Profiles(
-                light = lightDraft.toSnapshot(),
-                dark = darkDraft.toSnapshot(),
-                appleKeySounds = appleKeySounds
-            ),
+            profiles = currentProfiles(),
             onPersisted = { saved ->
                 Toast.makeText(
                     context,
@@ -897,7 +911,7 @@ private fun WeTypeSettingsScreen(
                         cornerRadius = draft.cornerRadius,
                         edgeHighlightEnabled = draft.edgeHighlightEnabled,
                         edgeHighlightIntensity = draft.edgeHighlightIntensity,
-                        style = style, rows = rows, toolbar = toolbar,
+                        style = style, rows = rows, toolbar = toolbar, emojiKey = emojiKey,
                         onCandidates = { select(EditorSection.CANDIDATES) },
                         onKeys = { select(EditorSection.KEYS) }
                     )
@@ -958,9 +972,7 @@ private fun WeTypeSettingsScreen(
                             BasicComponent(
                                 title = stringResource(R.string.settings_theme_export),
                                 onClick = {
-                                    val result = ThemeTransfer.export(preferencesContext) {
-                                        WeTypeSettings.Profiles(lightDraft.toSnapshot(), darkDraft.toSnapshot())
-                                    }
+                                    val result = ThemeTransfer.export(preferencesContext, ::currentProfiles)
 
                                     // Resolve text in the module, but the host owns the window and its UID.
                                     val message = resources.getString(result)
@@ -1100,6 +1112,38 @@ private fun WeTypeSettingsScreen(
                                 description = stringResource(R.string.settings_apple_key_sounds_desc),
                                 checked = appleKeySounds,
                                 onCheckedChange = { appleKeySounds = it }
+                            )
+                        }
+                    }
+                    item(key = "keyboard_actions") {
+                        SettingsCard(R.string.settings_keyboard_actions) {
+                            MiuixSwitchWidget(
+                                title = stringResource(R.string.settings_number_pad_first),
+                                description = stringResource(R.string.settings_number_pad_first_desc),
+                                checked = numberPadFirst,
+                                onCheckedChange = { numberPadFirst = it }
+                            )
+                            HorizontalDivider()
+                            MiuixSwitchWidget(
+                                title = stringResource(R.string.settings_number_back_left),
+                                description = stringResource(R.string.settings_number_back_left_desc),
+                                checked = numberBackLeft,
+                                onCheckedChange = { numberBackLeft = it }
+                            )
+                            NumberPadOrder(numberBackLeft, systemDarkMode)
+                            HorizontalDivider()
+                            MiuixSwitchWidget(
+                                title = stringResource(R.string.settings_emoji_key),
+                                description = stringResource(R.string.settings_emoji_key_desc),
+                                checked = emojiKey,
+                                onCheckedChange = { emojiKey = it }
+                            )
+                            HorizontalDivider()
+                            MiuixSwitchWidget(
+                                title = stringResource(R.string.settings_undo_deletes),
+                                description = stringResource(R.string.settings_undo_deletes_desc),
+                                checked = undoDeletes,
+                                onCheckedChange = { undoDeletes = it }
                             )
                         }
                     }
@@ -1258,12 +1302,17 @@ private fun WeTypeSettingsScreen(
             show = showImport,
             onDismiss = { showImport = false },
             onImport = { source ->
-                ThemeTransfer.importProfiles(preferencesContext, source) { imported ->
+                ThemeTransfer.importProfiles(preferencesContext, source, keyboardDraft()) { imported ->
                     val light = AppearanceDraft(imported.light)
                     val dark = AppearanceDraft(imported.dark)
                     val apply: () -> Unit = {
                         lightDraft = light
                         darkDraft = dark
+                        appleKeySounds = imported.appleKeySounds
+                        numberPadFirst = imported.numberPadFirst
+                        numberBackLeft = imported.numberBackLeft
+                        emojiKey = imported.emojiKey
+                        undoDeletes = imported.undoDeletes
                     }
                     apply
                 }
@@ -1440,6 +1489,7 @@ private fun KeyboardPreview(
     style: PreviewStyle,
     rows: Int,
     toolbar: Boolean,
+    emojiKey: Boolean,
     onCandidates: () -> Unit,
     onKeys: () -> Unit
 ) {
@@ -1523,6 +1573,7 @@ private fun KeyboardPreview(
                 outerCorner = previewCorner,
                 rows = rows,
                 toolbar = toolbar,
+                emojiKey = emojiKey,
                 onCandidates = onCandidates,
                 onKeys = onKeys,
                 modifier = Modifier.clip(previewShape)

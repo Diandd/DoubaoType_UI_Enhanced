@@ -34,10 +34,11 @@ internal object DoubaoPanels {
     private const val SPLIT = "com.bytedance.common_biz.more_candidate.Pinyin9SplitCandidateView"
     private const val STRETCH = INPUT + "areacontrol.StretchView"
     private const val LOOKUP = INPUT + "handwriting.HandWritingLookupBoardView"
+    private const val EMOJI = INPUT + "emoji.EmojiLayout"
     private val toolbarPages = setOf(CLIPBOARD, HINTS)
     private val pages = setOf(
         TOOLS + "ToolboxKeyboardView", MORE,
-        INPUT + "emoji.EmojiLayout", INPUT + "gif.list_layout.ImeEmoticonsLayout",
+        EMOJI, INPUT + "gif.list_layout.ImeEmoticonsLayout",
         INPUT + "clipboardcommonphrase.ClipboardCommonPhraseContainer",
         INPUT + "ClipboardHistory.ClipboardHistoryView", INPUT + "commonphrase.CommonPhraseView",
         INPUT + "custom_symbol.KeyboardCustomSymbolLayout", INPUT + "word_segmentation.WordSegmentationLayout",
@@ -70,6 +71,7 @@ internal object DoubaoPanels {
         val observer = WeakReference(root.viewTreeObserver)
         val surfaces = WeakHashMap<View, Drawable>()
         val skins = DoubaoSurfaces()
+        val emojiBar = DoubaoEmojiBar()
         val cardIds = cardNames.mapNotNull { DoubaoViews.id(root, it).takeIf { id -> id != 0 } }.toSet()
         val rows = RowSurfaces()
         val crops = WeakHashMap<View, Crop>()
@@ -361,6 +363,7 @@ internal object DoubaoPanels {
                 active.add(popup)
             }
         }
+        watch.emojiBar.update(active.firstOrNull { it.javaClass.name == EMOJI })
         if (active.isEmpty() && watch.crops.isEmpty() && watch.covered.isEmpty() && watch.outlines.isEmpty() &&
             watch.surfaces.isEmpty() && watch.skins.isEmpty && watch.rows.isEmpty) return
         val masked = HashSet<View>()
@@ -549,6 +552,7 @@ internal object DoubaoPanels {
         watch.observer.get()?.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(watch)
         watch.covered.keys.toList().forEach { restoreAlpha(it, watch) }
         watch.outlines.keys.toList().forEach { restoreOutline(it, watch) }
+        watch.emojiBar.clear()
         watch.trackCandidates(null)
         updateCrops(watch, emptyMap())
         restoreSurfaces(watch, emptySet())

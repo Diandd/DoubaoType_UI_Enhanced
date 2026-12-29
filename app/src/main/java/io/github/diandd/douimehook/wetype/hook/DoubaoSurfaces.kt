@@ -4,7 +4,9 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
 import android.view.View
+import io.github.diandd.douimehook.wetype.graphics.SwipeHintBackground
 import io.github.diandd.douimehook.wetype.settings.DARK_KEY_COLOR_GROUP_ID
 import io.github.diandd.douimehook.wetype.settings.LIGHT_KEY_COLOR_GROUP_ID
 import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
@@ -17,7 +19,8 @@ internal class DoubaoSurfaceStyle(view: View) {
     private val density = view.resources.displayMetrics.density
     val key = snapshot.appearanceColors.getValue(if (dark) DARK_KEY_COLOR_GROUP_ID else LIGHT_KEY_COLOR_GROUP_ID)
     val bubble = doubaoBubbleColor(key, snapshot.backgroundColor, dark)
-    val radius = WeTypeSettings.keyCornerRadiusToHostUnits(snapshot.keyCornerRadius) * density * .6f
+    val keyCorner = snapshot.keyCornerRadius
+    val radius = WeTypeSettings.keyCornerRadiusToHostUnits(keyCorner) * density * .6f
     val windowRadius = snapshot.cornerRadius * density
 
     fun apply(card: GradientDrawable, color: Int = key, corner: Float = radius) {
@@ -42,8 +45,30 @@ internal class DoubaoSurfaces {
 
     fun begin() { entries.values.forEach { it.visited = false } }
 
+    fun swipeHint(view: View, style: DoubaoSurfaceStyle, boardWidth: Int): Boolean {
+        val bg = view.background ?: return false
+        val old = entries[view]
+        if (old != null && bg === old.replacement && bg is SwipeHintBackground) {
+            old.visited = true
+            bg.update(boardWidth, style.keyCorner, style.bubble)
+            return true
+        }
+        // Doubao switches between two selectors on show. Read their original
+        // selected colors without modifying a shared host drawable.
+        if (bg !is StateListDrawable || view.backgroundTintList != null) return false
+        val selected = (0 until bg.stateCount).firstOrNull {
+            android.R.attr.state_selected in bg.getStateSet(it)
+        } ?: return false
+        val accent = (bg.getStateDrawable(selected) as? GradientDrawable)?.color?.defaultColor ?: return false
+        val replacement = SwipeHintBackground(accent)
+        replacement.update(boardWidth, style.keyCorner, style.bubble)
+        entries[view] = Entry(bg, replacement, null)
+        view.background = replacement
+        return true
+    }
+
     fun apply(view: View?, style: DoubaoSurfaceStyle, floating: Boolean = false,
-              plain: Boolean = false, underSelector: Boolean = false) {
+              plain: Boolean = false) {
         if (view == null || view.backgroundTintList != null) return
         val bg = view.background ?: return
         val color = if (floating) style.bubble else style.key
@@ -53,15 +78,10 @@ internal class DoubaoSurfaces {
             old.card?.let { style.apply(it, color) }
             return
         }
-        if (!underSelector && (bg.isStateful || view.isSelected)) return
+        if (bg.isStateful || view.isSelected) return
         val copy: Drawable
         val shape: GradientDrawable
         when {
-            underSelector -> {
-                val selector = bg.constantState?.newDrawable(view.resources)?.mutate() ?: return
-                shape = GradientDrawable()
-                copy = LayerDrawable(arrayOf(shape, selector))
-            }
             plain || bg is ColorDrawable -> {
                 shape = GradientDrawable()
                 copy = shape

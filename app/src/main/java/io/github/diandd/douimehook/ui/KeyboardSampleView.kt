@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -24,8 +27,12 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.withScale
+import androidx.core.graphics.withTranslation
 import io.github.diandd.douimehook.R
 import io.github.diandd.douimehook.wetype.graphics.CandidateAppearance
 import io.github.diandd.douimehook.wetype.graphics.SfSymbols
@@ -38,6 +45,7 @@ import io.github.diandd.douimehook.wetype.hook.DoubaoLabel
 import io.github.diandd.douimehook.wetype.hook.WeTypeIconDrawable
 import io.github.diandd.douimehook.wetype.hook.doubaoLineCenter
 import io.github.diandd.douimehook.wetype.hook.doubaoRadius
+import io.github.diandd.douimehook.wetype.settings.DOUBAO_BLUE
 import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
 
 internal data class PreviewStyle(
@@ -64,6 +72,7 @@ internal fun KeyboardSampleView(
     outerCorner: Dp,
     rows: Int,
     toolbar: Boolean,
+    emojiKey: Boolean,
     onCandidates: () -> Unit,
     onKeys: () -> Unit,
     modifier: Modifier = Modifier
@@ -79,8 +88,9 @@ internal fun KeyboardSampleView(
         R.string.settings_preview_candidates, KeyboardSample.FIRST_WORD, KeyboardSample.PINYIN
     )
     val keysLabel = stringResource(R.string.settings_preview_keys)
-    val keys = if (toolbar) KeyboardSample.idleKeys else KeyboardSample.keys
-    val geometry = remember(style.keyCorner, toolbar) { KeyGeometry(style.keyCorner, keys) }
+    val geometry = remember(style.keyCorner, toolbar, emojiKey) {
+        KeyGeometry(style.keyCorner, KeyboardSample.forPreview(toolbar, emojiKey))
+    }
     Column(
         modifier.fillMaxWidth().drawWithCache {
             val scale = size.width / KeyboardSample.WIDTH
@@ -103,6 +113,33 @@ internal fun KeyboardSampleView(
         Box(Modifier.fillMaxWidth().aspectRatio(KeyboardSample.WIDTH / (KeyboardSample.height(rows) - KeyboardSample.BAR))
             .semantics { contentDescription = keysLabel }
             .clickable(onClick = onKeys))
+    }
+}
+
+/** Layout only. Draw the actual keys on the settings card, without another keyboard background. */
+@Composable
+internal fun NumberPadOrder(backLeft: Boolean, dark: Boolean) {
+    val symbols = stringResource(R.string.settings_number_symbols)
+    val description = stringResource(
+        if (backLeft) R.string.settings_number_order_left else R.string.settings_number_order_default
+    )
+    val assets = LocalContext.current.assets
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.widthIn(max = 432.dp).fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 16.dp)
+                .aspectRatio(KeyboardSample.WIDTH / KeyboardSample.HEIGHT)
+                .clearAndSetSemantics { contentDescription = description }
+                .drawWithCache {
+                    val row = KeyGeometry(WeTypeSettings.DEFAULT_KEY_CORNER_RADIUS, KeyboardSample.numberPadRow(backLeft, symbols))
+                    val painter = KeyboardPainter(assets)
+                    val scale = size.width / KeyboardSample.WIDTH
+                    onDrawBehind {
+                        drawIntoCanvas { canvas ->
+                            canvas.nativeCanvas.withScale(scale, scale) { painter.numberPad(this, row, dark) }
+                        }
+                    }
+                }
+        )
     }
 }
 
@@ -194,6 +231,26 @@ private class KeyboardPainter(private val assets: AssetManager) {
         fill.style = Paint.Style.FILL
     }
 
+    fun numberPad(c: Canvas, row: KeyGeometry, dark: Boolean) {
+        val normal = if (dark) 0xff454547.toInt() else 0xffebeef2.toInt()
+        val color = ink[if (dark) 1 else 0]
+        val disabled = if (dark) 0x55ffffff else 0x55000000
+        val height = KeyboardSample.HEIGHT
+        for (key in row.keys) c.withTranslation(key.x, key.y) {
+            val back = key.title == "arrow.left"
+            fill.color = if (back) DOUBAO_BLUE else normal
+            drawPath(row.paths.getValue(key.width), fill)
+            bounds.set(0f, 0f, key.width, height)
+            when (key.title) {
+                "arrow.left", "arrow.up" -> SfSymbols.drawSymbol(this, assets, key.title, bounds,
+                    height * .4f, if (back) Color.WHITE else disabled, fitFraction = .78f)
+                "0" -> SfSymbols.drawText(this, assets, key.title, bounds, height * .46f, color)
+                "." -> SfSymbols.drawText(this, assets, key.title, bounds.centerX(), height * .61f, height * .36f, color)
+                else -> SfSymbols.drawText(this, assets, key.title, bounds, height * .355f, color)
+            }
+        }
+    }
+
     fun keyboard(c: Canvas, s: PreviewStyle, rows: Int, geometry: KeyGeometry) {
         val secondary = if (s.dark) 0xaaffffff.toInt() else 0x99000000.toInt()
         val ink = foreground(s)
@@ -213,6 +270,7 @@ private class KeyboardPainter(private val assets: AssetManager) {
             bounds.set(0f, 0f, width, height)
             when (k.title) {
                 "" -> Unit
+                "face.smiling" -> SfSymbols.drawSymbol(c, assets, k.title, bounds, height * .4f, ink, fitFraction = .78f)
                 "delete.left", "shift" -> SfSymbols.drawSymbol(c, assets, k.title, bounds, 15f, ink)
                 "mic", "arrow.up" -> SfSymbols.drawSymbol(c, assets, k.title, bounds, 14f, secondary)
                 "搜索" -> label(c, k.title, x, y, 13f, Color.WHITE)
@@ -221,7 +279,8 @@ private class KeyboardPainter(private val assets: AssetManager) {
                     label(c, "中", x - 4f, y - 5f, 11f, ink)
                     label(c, "英", x + 5f, y + 5f, 10f, secondary)
                 }
-                "123", "#+=" -> SfSymbols.drawText(c, assets, k.title, bounds, if (width < 50f) 13f else 15f, ink)
+                "123", "#+=" -> SfSymbols.drawText(c, assets, k.title, bounds,
+                    if (k.title == "123" && width >= height * 1.12f) 15f else 13f, ink)
                 else -> {
                     val pair = k.title == "，"
                     val upper = if (pair) DoubaoLabel.PAIRED_MARK else DoubaoLabel.HINT

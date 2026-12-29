@@ -40,6 +40,11 @@ object WeTypeSettings {
     private const val KEY_CANDIDATE_PINYIN_LEFT_MARGIN_DP = "candidate_pinyin_left_margin_dp"
     private const val KEY_APPEARANCE_COLOR_PREFIX = "appearance_color_"
     private const val KEY_APPLE_KEY_SOUNDS = "apple_key_sounds"
+    private const val KEY_NUMBER_FIRST = "number_pad_first"
+    private const val KEY_BACK_LEFT = "number_back_left"
+    private const val KEY_EMOJI = "emoji_key"
+    private const val KEY_UNDO_DELETES = "undo_deletes"
+    private const val DEFAULT_UNDO_DELETES = true
     private const val KEY_TOOLBAR_ICON_BG_OPACITY = "toolbar_icon_bg_opacity"
     private const val KEY_CUSTOM_ICON_PATH = "custom_icon_path"
     private const val KEY_ICON_SCALE = "icon_scale"
@@ -107,7 +112,11 @@ object WeTypeSettings {
     data class Profiles(
         val light: Snapshot,
         val dark: Snapshot,
-        val appleKeySounds: Boolean = false
+        val appleKeySounds: Boolean = false,
+        val numberPadFirst: Boolean = false,
+        val numberBackLeft: Boolean = false,
+        val emojiKey: Boolean = false,
+        val undoDeletes: Boolean = DEFAULT_UNDO_DELETES
     ) {
         // Stable map identities keep the resource-color cache valid across draw calls.
         private val resolvedLight by lazy { resolveProfile(light, dark, isDark = false) }
@@ -396,6 +405,10 @@ object WeTypeSettings {
         put(KEY_PROFILES_VERSION, 1)
         put(KEY_DOUBAO_COLORS, true)
         put(KEY_APPLE_KEY_SOUNDS, appleKeySounds)
+        put(KEY_NUMBER_FIRST, numberPadFirst)
+        put(KEY_BACK_LEFT, numberBackLeft)
+        put(KEY_EMOJI, emojiKey)
+        put(KEY_UNDO_DELETES, undoDeletes)
         fun writeProfile(prefix: String, profile: Snapshot) {
             val snapshot = profile
             fun putValue(key: String, value: Any) { put(prefix + key, value) }
@@ -449,7 +462,11 @@ object WeTypeSettings {
         val profiles = Profiles(
             light = readProfile(false),
             dark = readProfile(true),
-            appleKeySounds = getBoolean(KEY_APPLE_KEY_SOUNDS, false)
+            appleKeySounds = getBoolean(KEY_APPLE_KEY_SOUNDS, false),
+            numberPadFirst = getBoolean(KEY_NUMBER_FIRST, false),
+            numberBackLeft = getBoolean(KEY_BACK_LEFT, false),
+            emojiKey = getBoolean(KEY_EMOJI, false),
+            undoDeletes = getBoolean(KEY_UNDO_DELETES, DEFAULT_UNDO_DELETES)
         ).normalized()
         fun migrateCandidateColor(isDark: Boolean): Snapshot {
             val profile = if (isDark) profiles.dark else profiles.light

@@ -222,6 +222,7 @@ class MainHook : XposedModule() {
             }
             runCatching { WeTypeSettings.ensureHostSnapshot(context) }.onFailure { Log.e(it) }
             WeTypeThemeMode.install()
+            WeTypeThemeMode.syncSystem(context.resources.configuration)
             notifyActivationHeartbeat(context, sourcePackage)
             installDoubaoHooks(context, sourcePackage)
             Log.i("Success: Hook Doubao with attached application class loader")
@@ -278,6 +279,7 @@ class MainHook : XposedModule() {
             hookSIsImeSupport(clazz)
             hookIsXiaoAiEnable(clazz)
             setPhraseBgColor(clazz, forceTransparentBottomView)
+            if (forceTransparentBottomView) WeTypeWindowHooks.refreshMiuiButtons = { customizeBottomViewColor(clazz, true) }
         } ?: Log.e("Failed:Class not found: InputMethodServiceInjector")
     }
 
@@ -655,6 +657,7 @@ class MainHook : XposedModule() {
         }.hookBefore { param ->
             val service = param.thisObject as? InputMethodService ?: return@hookBefore
             if (service.packageName != sourcePackage) return@hookBefore
+            WeTypeThemeMode.syncSystem(service.resources.configuration)
             WeTypeSettings.ensureHostSnapshot(service)
             DoubaoKeySounds.refresh()
             notifyActivationHeartbeat(service, sourcePackage)
@@ -927,7 +930,7 @@ class MainHook : XposedModule() {
     }
 
     private fun resolveTransparentBottomViewContentColor(): Int {
-        val isDarkMode = WeTypeSettings.isHostDarkMode(Resources.getSystem())
+        val isDarkMode = WeTypeSettings.isHostDarkMode()
         return if (isDarkMode) TRANSPARENT_BOTTOM_VIEW_DARK_CONTENT else TRANSPARENT_BOTTOM_VIEW_LIGHT_CONTENT
     }
 

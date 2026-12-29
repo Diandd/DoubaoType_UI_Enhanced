@@ -18,7 +18,10 @@ internal object DoubaoPopups : View.OnAttachStateChangeListener {
     private const val MENU = "com.bytedance.common_biz.tool_bar.view.widgets.CandidateActionMenuView"
     private const val TOAST = BASE + "keyboard.CustomToolbar.CandidatePinToastView"
     private enum class Kind { GUIDE, ASSISTANT, BACKSPACE, PREVIEW, DOWNLOAD }
-    private class Binding(val kind: Kind, val surfaces: DoubaoSurfaces = DoubaoSurfaces())
+    private class Binding(val kind: Kind) {
+        val surfaces = DoubaoSurfaces()
+        var boardWidth = 0
+    }
     private val bindings = WeakHashMap<View, Binding>()
 
     fun install() {
@@ -82,14 +85,20 @@ internal object DoubaoPopups : View.OnAttachStateChangeListener {
             has("offline_reminder_wifi") && has("ll_alert_content") -> Kind.DOWNLOAD
             else -> return // Native permission, login and update dialogs stay intact.
         }
-        bind(page, kind)
+        // BackspaceSwipeWindow.d is the same keyboard area used to position
+        // the popup. Its own 226dp shadow bitmap is not a keyboard width.
+        val width = if (kind == Kind.BACKSPACE) {
+            runCatching { window.getObjectAs<View>("d")?.width }.getOrNull() ?: 0
+        } else 0
+        bind(page, kind, width)
     }
 
-    private fun bind(view: View, kind: Kind) {
+    private fun bind(view: View, kind: Kind, boardWidth: Int = 0) {
         val binding = bindings.getOrPut(view) {
             view.addOnAttachStateChangeListener(this)
             Binding(kind)
         }
+        binding.boardWidth = boardWidth.takeIf { it > 0 } ?: view.resources.displayMetrics.widthPixels
         apply(view, binding)
     }
 
@@ -112,10 +121,7 @@ internal object DoubaoPopups : View.OnAttachStateChangeListener {
                 val image = page.getChildAt(0) as? ImageView
                 val button = DoubaoViews.find(page, "backspace_container")
                 if (image != null && image.drawable == null && button?.parent === page &&
-                    button.background?.constantState != null) {
-                    skins.apply(button, style, floating = true, underSelector = true)
-                    skins.hideImage(image)
-                }
+                    skins.swipeHint(button, style, binding.boardWidth)) skins.hideImage(image)
             }
         }
         skins.finish()

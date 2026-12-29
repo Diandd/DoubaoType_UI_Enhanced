@@ -93,7 +93,9 @@ internal object DoubaoViews {
             when (m.name) {
                 "onAttachedToWindow", "setInputViewImageBg", "onConfigurationChanged" -> m.hookAfter { p ->
                     val root = p.thisObject as ViewGroup
-                    if (m.name == "onConfigurationChanged") WeTypeThemeMode.reset()
+                    if (m.name == "onConfigurationChanged") {
+                        WeTypeThemeMode.reset(root.resources.configuration)
+                    }
                     bind(root)
                     if (m.name == "onAttachedToWindow") HookEnvironment.postTracked(root) { reconcile(listOf(root)) }
                 }

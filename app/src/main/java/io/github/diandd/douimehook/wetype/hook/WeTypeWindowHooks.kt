@@ -135,6 +135,7 @@ internal object WeTypeWindowHooks {
     @Volatile private var hasBackgroundTextureWaiters = false
     private val weTypeWindowStates = WeakHashMap<Any, WeTypeWindowState>()
     private val floatingBackgroundStates = WeakHashMap<ViewGroup, WeTypeWindowState>()
+    var refreshMiuiButtons: (() -> Unit)? = null
     private var miuiClipboardVisibilityProvider: (() -> Boolean)? = null
     @Volatile var colorOsKeyMaterialDarkMode: Boolean? = null
         private set
@@ -150,6 +151,7 @@ internal object WeTypeWindowHooks {
     private val ui by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     private val refresh = Runnable {
         DoubaoKeySounds.refresh()
+        if (!WeTypeSettings.readProfilesXposed().undoDeletes) DoubaoDeleteUndo.clear()
         val services = synchronized(weTypeWindowStates) {
             weTypeWindowStates.keys.filterIsInstance<InputMethodService>()
         }
@@ -165,7 +167,10 @@ internal object WeTypeWindowHooks {
             weTypeWindowStates.keys.filterIsInstance<InputMethodService>()
         }
         for (service in services) {
-            if (service.isInputViewShown) runCatching { scheduleWindowBlur(service) }.onFailure { Log.e(it) }
+            if (service.isInputViewShown) {
+                runCatching { refreshMiuiButtons?.invoke() }
+                runCatching { scheduleWindowBlur(service) }.onFailure { Log.e(it) }
+            }
         }
     }
 
@@ -189,6 +194,7 @@ internal object WeTypeWindowHooks {
         }
         val cleaned = runOnMainThreadBlocking {
             miuiClipboardVisibilityProvider = null
+            refreshMiuiButtons = null
             colorOsKeyMaterialDarkMode = null
             WeTypeThemeMode.updateColorOsSearchSkin(false)
             DoubaoViews.clearFloating()
@@ -221,7 +227,9 @@ internal object WeTypeWindowHooks {
                 EditorInfo::class.java,
                 Boolean::class.javaPrimitiveType
             ).hookAfter { param ->
+                DoubaoDeleteUndo.clear()
                 onWindowStage(param.thisObject, "onStartInputView")
+                runCatching { refreshMiuiButtons?.invoke() }
                 reconcileCurrentResourceViews(param.thisObject)
             }
             if (WeTypeColorOsMaterial.isSupported) {
@@ -358,6 +366,9 @@ internal object WeTypeWindowHooks {
                     state.computedVisibleImeHeightPx = null
                 }
                 "onWindowShown" -> {
+                    // HyperOS keeps the same bottom area when a hidden IME changes theme.
+                    // Its navigation color callback need not run on the next show.
+                    runCatching { refreshMiuiButtons?.invoke() }
                     if (!state.windowVisible) prepareBackgroundShow(state)
                     state.windowVisible = true
                     state.computedVisibleImeHeightPx = null
@@ -590,6 +601,7 @@ internal object WeTypeWindowHooks {
         }
 
     private fun onWindowInactive(inputMethodService: Any, removeCarrier: Boolean) {
+        DoubaoDeleteUndo.clear()
         runCatching {
             val state = getWindowState(inputMethodService)
             if (!state.windowVisible && !removeCarrier) return@runCatching

@@ -1,5 +1,6 @@
 package io.github.diandd.douimehook.wetype.hook
 
+import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
 import kotlin.math.roundToInt
 
 /** Match host rendering tokens only. Nothing here mutates key codes or editor actions. */
@@ -20,6 +21,14 @@ internal fun doubaoAppearance(label: String): WeTypeKeyAppearance? {
         }
     }
 }
+
+// The 26-key skin has ten 35.7-unit slots with ~5 units of gutters. A partial
+// repaint can start on 123, the language key or a popup with a different width.
+internal fun doubaoLetterWidth(boardWidth: Int): Float = boardWidth.coerceAtLeast(0) * .087f
+
+/** Keys, emoji navigation and swipe hints use the same live keyboard width and preference. */
+internal fun doubaoKeyRadius(corner: Int, boardWidth: Int, width: Float, height: Float): Float =
+    doubaoRadius(WeTypeSettings.keyCornerRadiusToHostUnits(corner), width, height, doubaoLetterWidth(boardWidth))
 
 internal fun doubaoRadius(value: Float, width: Float, height: Float, letterWidth: Float): Float {
     if (width <= 0f || height <= 0f || !letterWidth.isFinite()) return 0f

@@ -57,6 +57,18 @@
     <string name="settings_preview_mode_dark">Dark mode</string>
     <string name="settings_blur_title">Blur strength</string>
     <string name="settings_corner_title">Corner radius</string>
+    <string name="settings_keyboard_actions">Key actions</string>
+    <string name="settings_number_symbols">Sym</string>
+    <string name="settings_number_order_default">Number pad bottom row, Symbols, Back, zero, decimal point, Enter</string>
+    <string name="settings_number_order_left">Number pad bottom row, Back, Symbols, zero, decimal point, Enter</string>
+    <string name="settings_number_pad_first">Numeric keypad mode</string>
+    <string name="settings_number_pad_first_desc">Open the number pad with 123 when the number and symbol keys are merged.</string>
+    <string name="settings_number_back_left">Back on the left</string>
+    <string name="settings_number_back_left_desc">Put Back in the bottom left and Symbols next to 0 on the number pad.</string>
+    <string name="settings_emoji_key">Emoji key</string>
+    <string name="settings_emoji_key_desc">Show emoji next to 123 and below Space on the number pad. Tap Back at the bottom left to return. If the separate symbols key does not fit, open symbols from the number pad.</string>
+    <string name="settings_undo_deletes">Swipe down to undo deletion</string>
+    <string name="settings_undo_deletes_desc">Within 10 seconds of deleting, swipe down on Backspace to restore text. Kept temporarily in this field only. Disabled in password fields.</string>
     <string name="settings_apple_key_sounds">Apple-style key sounds</string>
     <string name="settings_apple_key_sounds_desc">Use WeType sounds with Doubao’s key sound switch and volume.</string>
     <string name="settings_key_corner_title">Key corner radius</string>
@@ -118,7 +130,7 @@
     <string name="settings_theme_export">Export settings to clipboard</string>
     <string name="settings_theme_import_confirm">Import</string>
     <string name="settings_theme_import">Import settings</string>
-    <string name="settings_theme_summary">Replace both palettes and the shared appearance.</string>
+    <string name="settings_theme_summary">Replace light and dark appearances, key actions and key sounds. Older settings only replace appearance.</string>
     <string name="settings_theme_input">Paste JSON here</string>
     <string name="settings_theme_copied">Settings copied to the clipboard</string>
     <string name="settings_theme_export_failed">Check the settings and icons for both appearances.</string>
@@ -126,7 +138,7 @@
     <string name="settings_theme_too_large">Settings are too large. Simplify the custom icon and try again.</string>
     <string name="settings_theme_unsupported">This settings version is not supported. Check your module version.</string>
     <string name="settings_theme_invalid">Check that the JSON is complete and the values are valid.</string>
-    <string name="settings_theme_imported">Light and dark appearances imported</string>
+    <string name="settings_theme_imported">Settings imported</string>
     <string name="settings_visit_github_title">Visit GitHub</string>
     <string name="settings_module_active_tag">Active</string>
     <string name="settings_module_inactive_tag">Inactive</string>
@@ -213,7 +225,7 @@
     <string name="settings_home_back">Back to settings</string>
     <string name="settings_home_appearance">Keyboard appearance</string>
     <string name="settings_home_background_desc">Color, blur and frame</string>
-    <string name="settings_home_keys_desc">Color, opacity, corners and sounds</string>
+    <string name="settings_home_keys_desc">Colors, corners, sounds and key actions</string>
     <string name="settings_home_words_desc">Accent, highlight and spacing</string>
     <string name="settings_home_toolbar_desc">Custom icon, size and colors</string>
     <string name="settings_home_more_desc">Launcher icon and appearance resets</string>

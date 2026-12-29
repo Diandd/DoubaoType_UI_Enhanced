@@ -1,5 +1,7 @@
 package io.github.diandd.douimehook.ui
 
+import io.github.diandd.douimehook.wetype.hook.emojiRow
+
 /** Geometry is in a 360-unit keyboard, scaled with the actual preview width. */
 internal object KeyboardSample {
     const val WIDTH = 360f
@@ -50,10 +52,31 @@ internal object KeyboardSample {
         return List(count) { i -> start + (i + .5f) * space / count }
     }
 
+    // The number pad has two narrower outer columns. Only the commands change slots.
+    fun numberPadRow(backLeft: Boolean, symbols: String): List<Key> {
+        val edge = 7.5f
+        val gap = 5.5f
+        val side = 59f
+        val middle = (WIDTH - 2 * (edge + side) - 4 * gap) / 3
+        val first = if (backLeft) "arrow.left" else symbols
+        val second = if (backLeft) symbols else "arrow.left"
+        var x = edge
+        return listOf(first, second, "0", ".", "arrow.up").mapIndexed { index, title ->
+            val width = if (index == 0 || index == 4) side else middle
+            Key(title, x, 0f, width).also { x += width + gap }
+        }
+    }
+
     val keys = layout(composing = true)
     val idleKeys = layout(composing = false)
 
-    private fun layout(composing: Boolean) = buildList {
+    fun forPreview(toolbar: Boolean, emojiKey: Boolean): List<Key> = when {
+        emojiKey -> layout(composing = !toolbar, emoji = true)
+        toolbar -> idleKeys
+        else -> keys
+    }
+
+    private fun layout(composing: Boolean, emoji: Boolean = false) = buildList {
         fun row(letters: String, hints: String, y: Int) {
             val start = (WIDTH - (letters.length * 35f - 5f)) / 2f
             letters.forEachIndexed { i, letter ->
@@ -67,17 +90,33 @@ internal object KeyboardSample {
         row("ZXCVBNM", "@·#`?!…", 2)
         add(Key("delete.left", WIDTH - 7.5f - ACTION, third, ACTION))
         val last = BAR + STEP * 3
-        if (composing) {
-            add(Key("123", 7.5f, last, 64f))
-            add(Key("，", 76.5f, last, 33f, "。"))
-            add(Key("", 114.5f, last, 126f))
-            add(Key("中英", 245.5f, last, 33f))
-            add(Key("搜索", 283.5f, last, 69f))
+        val gap = 5f
+        val span = if (composing) 64f else 84f
+        val space = if (composing) 126f else 100f
+        val layout = if (emoji) emojiRow(!composing, span, gap, LETTER, space) else null
+        val shift = layout?.shift ?: 0f
+        if (layout != null) {
+            val smile = 7.5f + span + shift - layout.emoji
+            val start = if (layout.symbol > 0f) {
+                add(Key("#+=", 7.5f, last, layout.symbol))
+                7.5f + layout.symbol + gap
+            } else 7.5f
+            add(Key("123", start, last, smile - gap - start))
+            add(Key("face.smiling", smile, last, layout.emoji))
+        } else if (composing) {
+            add(Key("123", 7.5f, last, span))
         } else {
             add(Key("#+=", 7.5f, last, 43f))
             add(Key("123", 55.5f, last, 36f))
-            add(Key("，", 96.5f, last, 30f, "。"))
-            add(Key("mic", 131.5f, last, 100f))
+        }
+        if (composing) {
+            add(Key("，", 76.5f + shift, last, 33f, "。"))
+            add(Key("", 114.5f + shift, last, space - shift))
+            add(Key("中英", 245.5f, last, 33f))
+            add(Key("搜索", 283.5f, last, 69f))
+        } else {
+            add(Key("，", 96.5f + shift, last, 30f, "。"))
+            add(Key("mic", 131.5f + shift, last, space - shift))
             add(Key("中英", 236.5f, last, 33f))
             add(Key("arrow.up", 274.5f, last, 78f))
         }

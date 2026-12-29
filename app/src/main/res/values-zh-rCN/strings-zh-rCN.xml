@@ -57,6 +57,18 @@
     <string name="settings_preview_mode_dark">深色模式</string>
     <string name="settings_blur_title">模糊强度</string>
     <string name="settings_corner_title">键盘外框圆角</string>
+    <string name="settings_keyboard_actions">按键功能</string>
+    <string name="settings_number_symbols">符号</string>
+    <string name="settings_number_order_default">数字九键底行，符号、返回、零、小数点、回车</string>
+    <string name="settings_number_order_left">数字九键底行，返回、符号、零、小数点、回车</string>
+    <string name="settings_number_pad_first">九键数字键模式</string>
+    <string name="settings_number_pad_first_desc">合并数字符号键时，点 123 打开数字九键。</string>
+    <string name="settings_number_back_left">返回键放在左下角</string>
+    <string name="settings_number_back_left_desc">数字九键的符号键移到 0 左侧。</string>
+    <string name="settings_emoji_key">显示表情键</string>
+    <string name="settings_emoji_key_desc">显示在 123 右侧和数字九键的空格下方，表情页左下角可返回。空间不足时隐藏独立符号键，可从数字页进入符号。</string>
+    <string name="settings_undo_deletes">下滑撤回退格</string>
+    <string name="settings_undo_deletes_desc">点按或长按退格后，10 秒内下滑删除键可恢复。仅在当前输入框暂存，密码框除外。</string>
     <string name="settings_apple_key_sounds">苹果风格按键音</string>
     <string name="settings_apple_key_sounds_desc">使用微信输入法音效，开关和音量跟随豆包。</string>
     <string name="settings_key_corner_title">键盘按键圆角</string>
@@ -118,7 +130,7 @@
     <string name="settings_theme_export">导出配置到剪辑板</string>
     <string name="settings_theme_import_confirm">导入</string>
     <string name="settings_theme_import">导入配置</string>
-    <string name="settings_theme_summary">将替换浅色配色、深色配色和通用外观</string>
+    <string name="settings_theme_summary">将替换深浅色外观、按键功能和按键音设置。旧版配置仅替换外观。</string>
     <string name="settings_theme_input">在这里粘贴 JSON</string>
     <string name="settings_theme_copied">配置已复制到剪贴板</string>
     <string name="settings_theme_export_failed">导出失败，请检查两套外观的参数和图标</string>
@@ -126,7 +138,7 @@
     <string name="settings_theme_too_large">配置太大，请精简自定义图标后重试</string>
     <string name="settings_theme_unsupported">暂不支持此配置版本，请检查模块版本</string>
     <string name="settings_theme_invalid">配置无效，请检查 JSON 是否完整、参数是否正确</string>
-    <string name="settings_theme_imported">已导入整套外观配置</string>
+    <string name="settings_theme_imported">配置已导入</string>
     <string name="settings_visit_github_title">前往 GitHub</string>
     <string name="settings_module_active_tag">已启用</string>
     <string name="settings_module_inactive_tag">未启用</string>
@@ -213,7 +225,7 @@
     <string name="settings_home_back">返回设置首页</string>
     <string name="settings_home_appearance">键盘外观</string>
     <string name="settings_home_background_desc">背景颜色、模糊与外框</string>
-    <string name="settings_home_keys_desc">颜色、透明度、圆角与音效</string>
+    <string name="settings_home_keys_desc">配色、圆角、音效与按键功能</string>
     <string name="settings_home_words_desc">强调色、首选词背景与间距</string>
     <string name="settings_home_toolbar_desc">自定义图标、大小与配色</string>
     <string name="settings_home_more_desc">桌面图标与外观重置</string>
