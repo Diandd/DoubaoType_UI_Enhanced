@@ -44,7 +44,9 @@ object WeTypeSettings {
     private const val KEY_BACK_LEFT = "number_back_left"
     private const val KEY_EMOJI = "emoji_key"
     private const val KEY_UNDO_DELETES = "undo_deletes"
+    private const val KEY_SWIPE_DELETE = "swipe_delete"
     private const val DEFAULT_UNDO_DELETES = true
+    private const val DEFAULT_SWIPE_DELETE = true
     private const val KEY_TOOLBAR_ICON_BG_OPACITY = "toolbar_icon_bg_opacity"
     private const val KEY_CUSTOM_ICON_PATH = "custom_icon_path"
     private const val KEY_ICON_SCALE = "icon_scale"
@@ -116,7 +118,8 @@ object WeTypeSettings {
         val numberPadFirst: Boolean = false,
         val numberBackLeft: Boolean = false,
         val emojiKey: Boolean = false,
-        val undoDeletes: Boolean = DEFAULT_UNDO_DELETES
+        val undoDeletes: Boolean = DEFAULT_UNDO_DELETES,
+        val swipeDelete: Boolean = DEFAULT_SWIPE_DELETE
     ) {
         // Stable map identities keep the resource-color cache valid across draw calls.
         private val resolvedLight by lazy { resolveProfile(light, dark, isDark = false) }
@@ -409,6 +412,7 @@ object WeTypeSettings {
         put(KEY_BACK_LEFT, numberBackLeft)
         put(KEY_EMOJI, emojiKey)
         put(KEY_UNDO_DELETES, undoDeletes)
+        put(KEY_SWIPE_DELETE, swipeDelete)
         fun writeProfile(prefix: String, profile: Snapshot) {
             val snapshot = profile
             fun putValue(key: String, value: Any) { put(prefix + key, value) }
@@ -466,7 +470,8 @@ object WeTypeSettings {
             numberPadFirst = getBoolean(KEY_NUMBER_FIRST, false),
             numberBackLeft = getBoolean(KEY_BACK_LEFT, false),
             emojiKey = getBoolean(KEY_EMOJI, false),
-            undoDeletes = getBoolean(KEY_UNDO_DELETES, DEFAULT_UNDO_DELETES)
+            undoDeletes = getBoolean(KEY_UNDO_DELETES, DEFAULT_UNDO_DELETES),
+            swipeDelete = getBoolean(KEY_SWIPE_DELETE, DEFAULT_SWIPE_DELETE)
         ).normalized()
         fun migrateCandidateColor(isDark: Boolean): Snapshot {
             val profile = if (isDark) profiles.dark else profiles.light

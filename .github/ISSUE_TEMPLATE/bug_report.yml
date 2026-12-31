@@ -28,7 +28,7 @@ body:
     attributes:
       label: 模块版本 / Module Version
       description: 请填写 DoubaoType UI Enhanced 的完整版本号，包括版本后缀。
-      placeholder: "例如 1.30.0"
+      placeholder: "例如 1.30.0.2"
     validations:
       required: true
 
@@ -37,7 +37,7 @@ body:
     attributes:
       label: 豆包输入法版本 / Doubao IME Version
       description: 请填写豆包输入法「关于」页中的版本号及安装来源。
-      placeholder: "例如 1.5.11"
+      placeholder: "例如 1.5.13"
     validations:
       required: true
 

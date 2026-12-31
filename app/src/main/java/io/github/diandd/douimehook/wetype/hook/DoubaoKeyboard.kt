@@ -327,6 +327,9 @@ internal object DoubaoKeyboard {
                 (it.action == KeyCommand.ENTER || it.action == KeyCommand.COMBINED || it.action == KeyCommand.NATIVE) }
             highlight(key, native, color)
         }
+        DoubaoDeleteUndo.slidingKey(view)?.let {
+            highlight(it, null, if (it.lightInk) 0x4effffff else 0x3f000000)
+        }
         state.shortcuts.highlight?.let {
             highlight(it.original, it, if (it.original.lightInk) 0x4effffff else 0x3f000000)
         }

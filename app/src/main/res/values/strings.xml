@@ -69,6 +69,8 @@
     <string name="settings_emoji_key_desc">Show emoji next to 123 and below Space on the number pad. Tap Back at the bottom left to return. If the separate symbols key does not fit, open symbols from the number pad.</string>
     <string name="settings_undo_deletes">Swipe down to undo deletion</string>
     <string name="settings_undo_deletes_desc">Within 10 seconds of deleting, swipe down on Backspace to restore text. Kept temporarily in this field only. Disabled in password fields.</string>
+    <string name="settings_swipe_delete">Slide to delete and restore</string>
+    <string name="settings_swipe_delete_desc">Slide left from Backspace to delete one character at a time. Slide back before lifting your finger to restore. Disabled in password fields.</string>
     <string name="settings_apple_key_sounds">Apple-style key sounds</string>
     <string name="settings_apple_key_sounds_desc">Use WeType sounds with Doubao’s key sound switch and volume.</string>
     <string name="settings_key_corner_title">Key corner radius</string>

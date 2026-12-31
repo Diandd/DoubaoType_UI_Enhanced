@@ -68,7 +68,9 @@
     <string name="settings_emoji_key">显示表情键</string>
     <string name="settings_emoji_key_desc">显示在 123 右侧和数字九键的空格下方，表情页左下角可返回。空间不足时隐藏独立符号键，可从数字页进入符号。</string>
     <string name="settings_undo_deletes">下滑撤回退格</string>
-    <string name="settings_undo_deletes_desc">点按或长按退格后，10 秒内下滑删除键可恢复。仅在当前输入框暂存，密码框除外。</string>
+    <string name="settings_undo_deletes_desc">退格后 10 秒内下滑删除键可恢复刚删的文字。仅在当前输入框暂存，密码框除外。</string>
+    <string name="settings_swipe_delete">左右滑动退格</string>
+    <string name="settings_swipe_delete_desc">从删除键左滑逐字删除，松手前右滑逐字恢复。密码框除外。</string>
     <string name="settings_apple_key_sounds">苹果风格按键音</string>
     <string name="settings_apple_key_sounds_desc">使用微信输入法音效，开关和音量跟随豆包。</string>
     <string name="settings_key_corner_title">键盘按键圆角</string>

@@ -151,7 +151,7 @@ internal object WeTypeWindowHooks {
     private val ui by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     private val refresh = Runnable {
         DoubaoKeySounds.refresh()
-        if (!WeTypeSettings.readProfilesXposed().undoDeletes) DoubaoDeleteUndo.clear()
+        DoubaoDeleteUndo.clear()
         val services = synchronized(weTypeWindowStates) {
             weTypeWindowStates.keys.filterIsInstance<InputMethodService>()
         }

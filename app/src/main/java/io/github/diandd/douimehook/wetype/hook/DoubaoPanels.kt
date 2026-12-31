@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -12,9 +13,17 @@ import android.view.ViewTreeObserver
 import android.widget.AbsListView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.TextView
 import io.github.diandd.douimehook.xposed.*
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
+
+// Use the same scale and integer rounding as the host's clipboard text row.
+internal fun clipboardCandidateSize(size: Int, mode: Int?): Float = when (mode) {
+    1 -> (size * .9).toInt()
+    2 -> (size * .8).toInt()
+    else -> size
+}.toFloat()
 
 /** 1.5.11 attaches its tool pages lazily as siblings of KeyboardView. */
 internal object DoubaoPanels {
@@ -230,6 +239,29 @@ internal object DoubaoPanels {
             it.name == "a" && it.parameterCount == 0 && it.returnType == Void.TYPE
         }?.hookAfter { styleCard(it.thisObject as View) }
         DoubaoPopups.install()
+        installClipboardImageTitle()
+    }
+
+    // The host applies the candidate setting to clipboard text but hardcodes
+    // 19dp on the cross-device item on every bind, including recycled rows.
+    private fun installClipboardImageTitle() {
+        val adapter = loadClassOrNull(INPUT + "toolbar.clipboard.ToolbarClipboardAdapter") ?: return
+        val bind = adapter.declaredMethods.firstOrNull {
+            it.name == "onBindViewHolder" && it.parameterCount == 2 && it.parameterTypes[1] == Integer.TYPE
+        } ?: return
+        val settings = loadClassOrNull("com.bytedance.android.input.common.SettingsConfigNext") ?: return
+        val read = runCatching { settings.getMethod("d", String::class.java) }.getOrNull() ?: return
+        val mode = runCatching { loadClassOrNull(INPUT + "areacontrol.InputViewModel")?.getField("R") }.getOrNull()
+        bind.hookAfter { param ->
+            val row = param[0]?.getObjectAs<View>("itemView") ?: return@hookAfter
+            val title = DoubaoViews.find(row, "toolbar_clipboard_cross_device_text") as? TextView ?: return@hookAfter
+            val res = row.resources
+            val imageTitle = res.getIdentifier("toolbar_clipboard_cross_other_device_image_title", "string", PACKAGE)
+            if (imageTitle == 0 || !res.getText(imageTitle).contentEquals(title.text)) return@hookAfter
+            val size = read.invoke(null, "candidate_font_size") as? Int ?: return@hookAfter
+            if (size <= 0) return@hookAfter
+            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, clipboardCandidateSize(size, mode?.getInt(null)))
+        }
     }
 
     fun styleCard(tile: View) {

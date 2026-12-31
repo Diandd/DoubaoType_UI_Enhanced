@@ -38,12 +38,17 @@ internal class DoubaoActions private constructor(private val jni: Class<*>, boar
     private val host = jni.getDeclaredField("mImeService").apply { isAccessible = true }
     private val editorAction = jni.getDeclaredField("mCurrentEditboxAction").apply { isAccessible = true }
     private val preedit = jni.getMethod("hasPreedit")
+    private val typing = runCatching { jni.getMethod("isTypingInput") }.getOrNull()
     private val empty = jni.getMethod("isCurrentInputBoxEmpty")
     private val password = jni.getField("mCurrentEditboxIsPasswordType")
     private fun current() = instance.invoke(null)
 
     fun service() = host.get(null) as? InputMethodService
-    fun composing() = preedit.invoke(null) == true
+    // hasPreedit only checks the editor's composing span. With pinyin in
+    // the candidate bar, the engine owns the pending input instead.
+    fun composing() = preedit.invoke(null) == true || typing?.invoke(current()) == true
+    fun englishKeyboard() = constants.getOrNull(type.invoke(current()) as Int) == "kEnglish26"
+
     fun secure() = password.get(null) == true
 
     fun board(): DoubaoBoard = when (constants.getOrNull(type.invoke(current()) as Int)) {

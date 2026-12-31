@@ -18,7 +18,9 @@ private const val EXPIRE_MS = 10_000L
 private const val JOIN_MS = 1_200L
 
 /** A short-lived sample only for a backspace gesture, never a text change listener. */
-internal class DeleteSample(val left: String, val right: String, val cursor: Int) {
+internal class DeleteSample(
+    val left: String, val right: String, val cursor: Int, val englishComposition: Boolean = false
+) {
     fun stamp() = DeleteStamp(cursor, left.takeLast(GUARD).hashCode(), right.hashCode())
 
     fun removedUntil(after: DeleteSample): String? {
@@ -80,13 +82,16 @@ internal fun undoHintPlacement(
     return UndoHintPlacement(minOf(keyBottom + gap, boardHeight - height).coerceAtLeast(0f), height)
 }
 
-/** One downstroke. Let the IME keep taps, repeat, upward clear and its undo.
- * Once a downward gesture owns the pointer we must never forward its UP. */
+/** Only claim a deliberate left drag or an armed downward undo. Once claimed,
+ * don't forward the UP, even if the finger changes direction or an edit fails. */
 internal class DeleteSwipe(
-    val key: DoubaoKeyFaces.Face, private val x: Float, private val y: Float, slop: Float
+    val key: DoubaoKeyFaces.Face, val x: Float, private val y: Float, slop: Float
 ) {
     private val start = maxOf(slop, key.visualHeight * .12f)
     private val confirm = maxOf(start * 1.6f, key.visualHeight * .42f)
+    val stride = maxOf(1f, slop * 1.5f, key.visualHeight * .25f)
+    var horizontal = false
+        private set
     var owned = false
         private set
     var selected = false
@@ -102,11 +107,18 @@ internal class DeleteSwipe(
         selected = false
     }
 
-    fun move(px: Float, py: Float, armed: Boolean) {
-        if (native || cancelled) return
+    fun move(px: Float, py: Float, armed: Boolean, canSlide: Boolean = false) {
+        if (native || cancelled || horizontal) return
         val dy = py - y
         val dx = kotlin.math.abs(px - x)
         if (!owned) {
+            if (canSlide && px < x && dx > kotlin.math.abs(dy) * 1.25f) {
+                if (dx >= stride) {
+                    owned = true
+                    horizontal = true
+                }
+                return
+            }
             if (dy <= -start || (dx >= start * 2 && dx > dy)) {
                 native = true
                 return
@@ -131,13 +143,17 @@ internal object DoubaoDeleteUndo {
     private var before: DeleteSample? = null
     private var started = 0L
     private var swipe: DeleteSwipe? = null
+    private var slide: SlidingDelete? = null
     private var settling = false
     private val expire = Runnable { clear() }
     private val settle = Runnable { runCatching { finish(canRetry = true) }.onFailure { clear() } }
     private val retry = Runnable { runCatching { finish() }.onFailure { clear() } }
 
     fun prompt(view: View): DeleteSwipe? =
-        swipe?.takeIf { it.owned && !it.cancelled && owner?.get() === view }
+        swipe?.takeIf { it.owned && !it.horizontal && !it.cancelled && owner?.get() === view }
+
+    fun slidingKey(view: View): DoubaoKeyFaces.Face? =
+        swipe?.takeIf { it.horizontal && !it.cancelled && owner?.get() === view }?.key
 
     fun touch(
         view: View, event: MotionEvent, keys: DoubaoKeyFaces, actions: DoubaoActions,
@@ -163,8 +179,11 @@ internal object DoubaoDeleteUndo {
         if (what != MotionEvent.ACTION_MOVE && what != MotionEvent.ACTION_UP) return gesture.owned
         val wasOwned = gesture.owned
         val wasSelected = gesture.selected
-        val armed = pending != null && event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()
-        gesture.move(event.x, event.y, armed)
+        val early = event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()
+        val settings = WeTypeSettings.readProfilesXposed()
+        val armed = pending != null && early && settings.undoDeletes
+        val canSlide = early && settings.swipeDelete && before?.left?.isNotEmpty() == true
+        gesture.move(event.x, event.y, armed, canSlide)
         if (gesture.native) {
             // Do not turn a native clear into a second partial undo.
             clear()
@@ -172,9 +191,7 @@ internal object DoubaoDeleteUndo {
         }
         if (!gesture.owned) {
             if (what == MotionEvent.ACTION_UP) {
-                swipe = null
-                settling = true
-                main.postDelayed(settle, 70L)
+                if (settings.undoDeletes) awaitEdit() else clear()
             }
             return false
         }
@@ -188,8 +205,27 @@ internal object DoubaoDeleteUndo {
                 cancel.recycle()
             }
             keys.cancel()
-            before = null
+            if (gesture.horizontal) {
+                pending = null
+                main.removeCallbacks(expire)
+                slide = before?.let { SlidingDelete(it, gesture.x, gesture.stride) }
+            } else before = null
             view.invalidate()
+        }
+        if (gesture.horizontal) {
+            if (!gesture.cancelled && (!settings.swipeDelete || !moveSlide(event.x))) {
+                // The host was already cancelled. Consume through UP even if
+                // the editor moved, changed text or rejected an edit.
+                gesture.cancel()
+                view.invalidate()
+            }
+            if (what == MotionEvent.ACTION_UP) {
+                if (!gesture.cancelled && settings.undoDeletes && (slide?.deleted ?: 0) > 0) {
+                    awaitEdit()
+                    view.invalidate()
+                } else clear()
+            }
+            return true
         }
         if (wasSelected != gesture.selected) {
             if (gesture.selected) actions.feedback(view, undo = true)
@@ -207,7 +243,43 @@ internal object DoubaoDeleteUndo {
         return true
     }
 
-    private fun enabled() = WeTypeSettings.readProfilesXposed().undoDeletes
+    private fun enabled() = WeTypeSettings.readProfilesXposed().let { it.undoDeletes || it.swipeDelete }
+
+    private fun moveSlide(x: Float): Boolean {
+        val stroke = slide ?: return false
+        val next = stroke.target(x)
+        if (next == stroke.deleted) return true
+        return runCatching {
+            editIfCurrent(stroke::matches) { input ->
+                stroke.moveTo(next, { input.deleteSurroundingText(it, 0) }, { input.commitText(it, 1) })
+            }
+        }.getOrDefault(false)
+    }
+
+    // English completions underline letters already in the field. Android
+    // excludes that span from deleteSurroundingText and replaces it on commit.
+    // Finish it only for a verified edit, never on DOWN. The IME may start
+    // another completion between moves, including when dragging back.
+    private inline fun editIfCurrent(
+        matches: (DeleteSample) -> Boolean, edit: (InputConnection) -> Boolean
+    ): Boolean {
+        val current = sample() ?: return false
+        if (!matches(current)) return false
+        val input = connection?.get() ?: return false
+        if (!current.englishComposition) return edit(input)
+        val batch = input.beginBatchEdit()
+        try {
+            return input.finishComposingText() && edit(input)
+        } finally {
+            if (batch) input.endBatchEdit()
+        }
+    }
+
+    private fun awaitEdit() {
+        swipe = null
+        settling = true
+        main.postDelayed(settle, 70L)
+    }
 
     private fun begin(view: View, key: DoubaoKeyFaces.Face, actions: DoubaoActions, event: MotionEvent) {
         val service = actions.service() ?: return clear()
@@ -236,8 +308,10 @@ internal object DoubaoDeleteUndo {
         val info = editor?.get() ?: return null
         if (owner?.get()?.isShown != true || service.currentInputEditorInfo !== info ||
             service.currentInputConnection !== input || !enabled() || !undoAllowed(info.inputType, info.imeOptions) ||
-            actions.secure() || actions.composing()) return null
-        return readDeleteSample(input)
+            actions.secure()) return null
+        val composing = actions.composing()
+        if (composing && !actions.englishKeyboard()) return null
+        return readDeleteSample(input, englishComposition = composing)
     }
 
     private fun finish(current: DeleteSample? = sample(), canRetry: Boolean = false) {
@@ -251,15 +325,18 @@ internal object DoubaoDeleteUndo {
         }
         settling = false
         before = null
-        pending = current?.let { DeletedRun.finish(old, it, pending, started, SystemClock.uptimeMillis()) }
+        val stroke = slide
+        slide = null
+        pending = current?.takeIf { stroke == null || stroke.matches(it) }
+            ?.let { DeletedRun.finish(old, it, pending, started, SystemClock.uptimeMillis()) }
         main.removeCallbacks(expire)
         main.postDelayed(expire, EXPIRE_MS)
     }
 
     private fun restore() {
+        if (!WeTypeSettings.readProfilesXposed().undoDeletes) return
         val run = pending ?: return
-        val current = sample() ?: return
-        if (run.valid(current, SystemClock.uptimeMillis())) connection?.get()?.commitText(run.value, 1)
+        editIfCurrent({ run.valid(it, SystemClock.uptimeMillis()) }) { it.commitText(run.value, 1) }
     }
 
     fun clear() {
@@ -272,6 +349,7 @@ internal object DoubaoDeleteUndo {
         before = null
         pending = null
         swipe = null
+        slide = null
         connection = null
         editor = null
         owner = null
@@ -280,7 +358,7 @@ internal object DoubaoDeleteUndo {
     }
 }
 
-internal fun readDeleteSample(input: InputConnection): DeleteSample? {
+internal fun readDeleteSample(input: InputConnection, englishComposition: Boolean = false): DeleteSample? {
     val text = runCatching { input.getSurroundingText(DELETE_LIMIT, GUARD, 0) }.getOrNull()
     if (text == null) {
         // Custom editors sometimes implement only the pre-Android 12 calls.
@@ -288,12 +366,12 @@ internal fun readDeleteSample(input: InputConnection): DeleteSample? {
         val left = input.getTextBeforeCursor(DELETE_LIMIT + 1, 0) ?: return null
         if (left.length > DELETE_LIMIT) return null
         val right = input.getTextAfterCursor(GUARD, 0) ?: return null
-        return DeleteSample(left.toString(), right.take(GUARD).toString(), left.length)
+        return DeleteSample(left.toString(), right.take(GUARD).toString(), left.length, englishComposition)
     }
     val cut = text.selectionStart
     if (cut != text.selectionEnd || cut !in 0..text.text.length) return null
     if (text.offset < 0 && cut >= DELETE_LIMIT) return null
     val left = text.text.subSequence(maxOf(0, cut - DELETE_LIMIT), cut).toString()
     val right = text.text.subSequence(cut, minOf(text.text.length, cut + GUARD)).toString()
-    return DeleteSample(left, right, maxOf(0, text.offset) + cut)
+    return DeleteSample(left, right, maxOf(0, text.offset) + cut, englishComposition)
 }

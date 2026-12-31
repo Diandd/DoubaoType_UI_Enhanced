@@ -14,7 +14,7 @@ import java.io.StringWriter
 /** Only export appearance and keyboard options. Device state and editor contents stay local. */
 internal object ThemeJson {
     private const val FORMAT = "douime-theme"
-    private const val VERSION = 2
+    private const val VERSION = 3
     // Leave room for ClipData metadata and UTF-16 expansion in the clipboard transaction.
     const val MAX_CHARS = 256 * 1024
     class UnsupportedVersion : IllegalArgumentException()
@@ -35,6 +35,7 @@ internal object ThemeJson {
             json.name("numberBackLeft").value(profiles.numberBackLeft)
             json.name("emojiKey").value(profiles.emojiKey)
             json.name("undoDeletes").value(profiles.undoDeletes)
+            json.name("swipeDelete").value(profiles.swipeDelete)
             json.endObject()
             json.endObject()
         }
@@ -91,23 +92,24 @@ internal object ThemeJson {
         }
         require(top["format"] == FORMAT)
         val fields = setOf("format", "schemaVersion", "light", "dark")
-        val keyboard = when (top["schemaVersion"]) {
+        val keyboard = when (val version = top["schemaVersion"]) {
             1 -> {
                 // Version 1 contained only appearance. Preserve the current switches.
                 require(top.keys == fields)
                 current
             }
-            VERSION -> {
+            2, VERSION -> {
                 require(top.keys == fields + "keyboard")
                 val settings = top["keyboard"] as Map<*, *>
-                require(settings.keys == setOf("appleKeySounds", "numberPadFirst",
-                    "numberBackLeft", "emojiKey", "undoDeletes"))
+                val keys = setOf("appleKeySounds", "numberPadFirst", "numberBackLeft", "emojiKey", "undoDeletes")
+                require(settings.keys == if (version == 2) keys else keys + "swipeDelete")
                 current.copy(
                     appleKeySounds = settings["appleKeySounds"] as Boolean,
                     numberPadFirst = settings["numberPadFirst"] as Boolean,
                     numberBackLeft = settings["numberBackLeft"] as Boolean,
                     emojiKey = settings["emojiKey"] as Boolean,
-                    undoDeletes = settings["undoDeletes"] as Boolean
+                    undoDeletes = settings["undoDeletes"] as Boolean,
+                    swipeDelete = if (version == 2) current.swipeDelete else settings["swipeDelete"] as Boolean
                 )
             }
             else -> throw UnsupportedVersion()

@@ -732,6 +732,7 @@ private fun WeTypeSettingsScreen(
     var numberBackLeft by rememberSaveable { mutableStateOf(profiles.numberBackLeft) }
     var emojiKey by rememberSaveable { mutableStateOf(profiles.emojiKey) }
     var undoDeletes by rememberSaveable { mutableStateOf(profiles.undoDeletes) }
+    var swipeDelete by rememberSaveable { mutableStateOf(profiles.swipeDelete) }
     val colorOsMaterialSupported = remember { WeTypeColorOsMaterial.isSupported }
     val glassSupported = remember { WeTypeHyperMaterial.areGlassOverridesAvailable() }
     val parsedGlassOverrides = draft.parsedGlassOverrides()
@@ -794,7 +795,8 @@ private fun WeTypeSettingsScreen(
         numberPadFirst = numberPadFirst,
         numberBackLeft = numberBackLeft,
         emojiKey = emojiKey,
-        undoDeletes = undoDeletes
+        undoDeletes = undoDeletes,
+        swipeDelete = swipeDelete
     )
 
     fun currentProfiles() = keyboardDraft().copy(
@@ -1145,6 +1147,13 @@ private fun WeTypeSettingsScreen(
                                 checked = undoDeletes,
                                 onCheckedChange = { undoDeletes = it }
                             )
+                            HorizontalDivider()
+                            MiuixSwitchWidget(
+                                title = stringResource(R.string.settings_swipe_delete),
+                                description = stringResource(R.string.settings_swipe_delete_desc),
+                                checked = swipeDelete,
+                                onCheckedChange = { swipeDelete = it }
+                            )
                         }
                     }
                 }
@@ -1313,6 +1322,7 @@ private fun WeTypeSettingsScreen(
                         numberBackLeft = imported.numberBackLeft
                         emojiKey = imported.emojiKey
                         undoDeletes = imported.undoDeletes
+                        swipeDelete = imported.swipeDelete
                     }
                     apply
                 }
