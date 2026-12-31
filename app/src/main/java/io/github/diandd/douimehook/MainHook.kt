@@ -57,7 +57,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "miuiime"
-private const val DOUBAO_PACKAGE = "com.bytedance.android.doubaoime"
 private const val DOUBAO_IME_ROOT = "com.bytedance.android.input.keyboard.areacontrol.InputViewRoot"
 private const val MIUI_INPUT_PROVIDER = "com.miui.provider.InputProvider"
 private const val INPUT_METHOD_BOTTOM_MANAGER = "com.miui.inputmethod.InputMethodBottomManager"

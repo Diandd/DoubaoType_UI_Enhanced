@@ -14,18 +14,6 @@ object ModuleActivationTracker {
     const val EXTRA_SOURCE_PACKAGE = "source_package"
     const val EXTRA_SOURCE_PROCESS = "source_process"
 
-    private val trustedSourcePackages = setOf(
-        "android",
-        "com.bytedance.android.doubaoime",
-        "com.iflytek.inputmethod.miui",
-        "com.sohu.inputmethod.sogou.xiaomi",
-        "com.baidu.input_mi",
-        "com.miui.catcherpatch",
-        "com.google.android.inputmethod.latin",
-        "com.miui.phrase",
-        "com.xiaomi.type"
-    )
-
     data class ActivationStatus(
         val isActive: Boolean,
         val sourcePackage: String?,
@@ -39,7 +27,7 @@ object ModuleActivationTracker {
             return readStatus(appContext)
         }
         return ActivationStatus(
-            isActive = true,
+            isActive = appContext.packageName == DOUBAO_PACKAGE,
             sourcePackage = appContext.packageName,
             sourceProcess = resolveProcessName(appContext),
             lastActivatedAt = System.currentTimeMillis()
@@ -48,7 +36,7 @@ object ModuleActivationTracker {
 
     fun syncActivationFromUiContext(context: Context) {
         val appContext = context.applicationContext ?: context
-        if (appContext.packageName == MODULE_PACKAGE_NAME) return
+        if (appContext.packageName != DOUBAO_PACKAGE) return
         notifyActivationFromHook(
             context = appContext,
             sourcePackage = appContext.packageName,
@@ -62,7 +50,7 @@ object ModuleActivationTracker {
         sourceProcess: String?
     ) {
         val appContext = context.applicationContext ?: context
-        if (sourcePackage !in trustedSourcePackages) return
+        if (sourcePackage != DOUBAO_PACKAGE) return
         val intent = ModuleBridgeContract.explicitBridgeIntent()
             .putExtra(
                 ModuleBridgeContract.EXTRA_MESSAGE_TYPE,
@@ -75,11 +63,13 @@ object ModuleActivationTracker {
 
     fun readStatus(context: Context): ActivationStatus {
         val prefs = preferences(context)
+        val sourcePackage = prefs.getString(KEY_LAST_SOURCE_PACKAGE, null)
+        if (sourcePackage != DOUBAO_PACKAGE) return ActivationStatus(false, null, null, 0L)
         val lastActivatedAt = prefs.getLong(KEY_LAST_ACTIVATED_AT, 0L)
         val bootEpoch = System.currentTimeMillis() - SystemClock.elapsedRealtime()
         return ActivationStatus(
             isActive = lastActivatedAt >= bootEpoch - 5_000L,
-            sourcePackage = prefs.getString(KEY_LAST_SOURCE_PACKAGE, null),
+            sourcePackage = sourcePackage,
             sourceProcess = prefs.getString(KEY_LAST_SOURCE_PROCESS, null),
             lastActivatedAt = lastActivatedAt
         )
@@ -115,7 +105,7 @@ object ModuleActivationTracker {
         sourcePackage: String,
         sourceProcess: String?
     ): Boolean {
-        if (sourcePackage !in trustedSourcePackages) return false
+        if (sourcePackage != DOUBAO_PACKAGE) return false
         return preferences(context)
             .edit()
             .putLong(KEY_LAST_ACTIVATED_AT, System.currentTimeMillis())
@@ -125,23 +115,8 @@ object ModuleActivationTracker {
     }
 
     fun recordRunningTargets(context: Context, targets: List<HookedTarget>) {
-        val target = targets.firstOrNull { target ->
-            target.processName.substringBefore(':') == "com.bytedance.android.doubaoime"
-        } ?: return
-        val sourcePackage = target.processName
-            .substringBefore(':')
-            .let { packageName ->
-                if (packageName == "system_server" || packageName == "system") {
-                    "android"
-                } else {
-                    packageName
-                }
-            }
-        recordActivation(
-            context = context,
-            sourcePackage = sourcePackage,
-            sourceProcess = target.processName
-        )
+        val target = targets.firstOrNull { it.processName.substringBefore(':') == DOUBAO_PACKAGE } ?: return
+        recordActivation(context, DOUBAO_PACKAGE, target.processName)
     }
 
     private fun preferences(context: Context): SharedPreferences {

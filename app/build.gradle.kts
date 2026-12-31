@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    compileSdk = 37
+    compileSdkVersion("android-37.2")
     namespace = "io.github.diandd.douimehook"
 
     defaultConfig {
@@ -14,8 +14,8 @@ android {
         minSdk = 31
         targetSdk = 37
         // The fourth version component tracks fixes to this port of the upstream release.
-        versionCode = 68
-        versionName = "1.30.0.2"
+        versionCode = 69
+        versionName = "1.31.0"
     }
 
     buildTypes {
@@ -57,27 +57,19 @@ android {
     }
 }
 
-kotlin {
-    sourceSets.all {
-        languageSettings.languageVersion = "2.0"
-    }
-}
-
 dependencies {
     compileOnly("io.github.libxposed:api:102.0.0")
     implementation("io.github.libxposed:service:102.0.0")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.compose.foundation:foundation-android:1.12.1")
-    implementation("androidx.compose.ui:ui-android:1.12.1")
-    implementation("androidx.compose.ui:ui-graphics-android:1.12.1")
-    implementation("androidx.compose.ui:ui-text-android:1.12.1")
-    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-core-android:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-shapes-android:0.9.0")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.0") {
-        exclude(group = "top.yukonga.miuix.kmp", module = "miuix-android")
-    }
-    implementation("io.github.kyant0:capsule:2.1.3")
-    implementation("org.luckypray:dexkit:2.3.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.compose.foundation:foundation-android:1.13.1")
+    implementation("androidx.compose.ui:ui-android:1.13.1")
+    implementation("androidx.compose.ui:ui-graphics-android:1.13.1")
+    implementation("androidx.compose.ui:ui-text-android:1.13.1")
+    val miuixVersion = "0.9.5-rc08"
+    implementation("top.yukonga.miuix.kmp:miuix-ui-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:$miuixVersion")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:$miuixVersion")
+    implementation("io.github.kyant0:capsule:2.1.4")
+    implementation("org.luckypray:dexkit:2.3.1")
 }

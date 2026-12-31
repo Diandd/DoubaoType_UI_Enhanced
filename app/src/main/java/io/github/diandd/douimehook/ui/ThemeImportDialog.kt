@@ -25,15 +25,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.diandd.douimehook.R
 import io.github.diandd.douimehook.wetype.settings.ThemeJson
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import io.github.diandd.douimehook.revealOnIme
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun ThemeImportDialog(show: Boolean, onDismiss: () -> Unit, onImport: (String) -> Int?) {
+internal fun ThemeImportDialog(backdrop: LayerBackdrop?, show: Boolean, onDismiss: () -> Unit, onImport: (String) -> Int?) {
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
     // Pasted settings can contain large SVGs. Never put them into the saved instance state.
@@ -45,7 +47,8 @@ internal fun ThemeImportDialog(show: Boolean, onDismiss: () -> Unit, onImport: (
         onDismiss()
     }
 
-    OverlayDialog(
+    GlassDialog(
+        backdrop = backdrop,
         show = show,
         title = stringResource(R.string.settings_theme_import),
         summary = stringResource(R.string.settings_theme_summary),
@@ -60,7 +63,7 @@ internal fun ThemeImportDialog(show: Boolean, onDismiss: () -> Unit, onImport: (
                 modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TextField(
+                GlassTextField(
                     value = source,
                     onValueChange = { text ->
                         if (text.length > ThemeJson.MAX_CHARS) {
@@ -75,7 +78,7 @@ internal fun ThemeImportDialog(show: Boolean, onDismiss: () -> Unit, onImport: (
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                     minLines = 3,
                     maxLines = 5,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().revealOnIme()
                 )
                 error?.let {
                     Text(
@@ -86,30 +89,39 @@ internal fun ThemeImportDialog(show: Boolean, onDismiss: () -> Unit, onImport: (
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                TextButton(
-                    text = stringResource(R.string.settings_cancel),
-                    onClick = ::dismiss,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(
-                    text = stringResource(R.string.settings_theme_import_confirm),
-                    onClick = {
-                        error = onImport(source)
-                        if (error == null) {
-                            dismiss()
-                            Toast.makeText(context, R.string.settings_theme_imported, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    enabled = show && source.isNotBlank() && (error == null || error == R.string.settings_save_failed),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            DialogActions(
+                confirm = stringResource(R.string.settings_theme_import_confirm),
+                enabled = show && source.isNotBlank() && (error == null || error == R.string.settings_save_failed),
+                onCancel = ::dismiss,
+                onConfirm = {
+                    error = onImport(source)
+                    if (error == null) {
+                        dismiss()
+                        Toast.makeText(context, R.string.settings_theme_imported, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun DialogActions(confirm: String, enabled: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    Spacer(modifier = Modifier.height(20.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        GlassDialogButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_cancel), style = MiuixTheme.textStyles.button)
+        }
+        GlassDialogButton(
+            onClick = onConfirm,
+            role = GlassDialogButtonRole.Primary,
+            enabled = enabled,
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(confirm, style = MiuixTheme.textStyles.button)
         }
     }
 }

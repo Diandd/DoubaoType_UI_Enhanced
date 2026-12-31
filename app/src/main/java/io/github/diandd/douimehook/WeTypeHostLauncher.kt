@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.WindowCompat
 import io.github.diandd.douimehook.xposed.Log
 import java.util.WeakHashMap
 import java.util.concurrent.CountDownLatch
@@ -33,11 +34,13 @@ object WeTypeHostLauncher {
                 MODULE_PACKAGE_NAME,
                 Context.CONTEXT_IGNORE_SECURITY or Context.CONTEXT_INCLUDE_CODE
             )
-        }.getOrElse {
-            Log.e("Failed:Create module package context for WeType host dialog")
-            Log.i(it)
-            createEmbeddedModuleContext(activity)
-                ?: return
+        }.getOrElse { error ->
+            // An embedded module may have no separately visible package.
+            createEmbeddedModuleContext(activity) ?: run {
+                Log.e("Failed:Create module context for WeType host dialog")
+                Log.i(error)
+                return
+            }
         }
 
         val dialog = ComponentDialog(
@@ -46,6 +49,11 @@ object WeTypeHostLauncher {
         ).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             setCanceledOnTouchOutside(false)
+            // Compose owns the list and dialog IME insets. Do not pan the entire host window.
+            window?.let {
+                WindowCompat.setDecorFitsSystemWindows(it, false)
+                it.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+            }
             setOnDismissListener {
                 activeHostDialogs.remove(activity)
             }
@@ -57,7 +65,8 @@ object WeTypeHostLauncher {
             setBackgroundColor(windowBackgroundColor)
             setContent {
                 WeTypeSettingsApp(
-                    settingsContext = activity
+                    settingsContext = activity,
+                    window = dialog.window
                 )
             }
         }
@@ -75,7 +84,7 @@ object WeTypeHostLauncher {
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT
             )
-            statusBarColor = windowBackgroundColor
+            statusBarColor = Color.TRANSPARENT
             navigationBarColor = windowBackgroundColor
             setBackgroundDrawable(ColorDrawable(windowBackgroundColor))
         }
@@ -106,21 +115,21 @@ object WeTypeHostLauncher {
             return null
         }
         val moduleResources = runCatching {
+            val host = activity.resources
             synchronized(moduleResourcesCache) {
-                moduleResourcesCache.getOrPut(moduleApkPath) {
-                    val assetManager = AssetManager::class.java.getDeclaredConstructor().newInstance()
-                    val addAssetPath = AssetManager::class.java.getMethod(
-                        "addAssetPath",
-                        String::class.java
-                    )
-                    check(addAssetPath.invoke(assetManager, moduleApkPath) as Int != 0) {
-                        "Failed to add embedded module asset path: $moduleApkPath"
-                    }
-                    Resources(
-                        assetManager,
-                        activity.resources.displayMetrics,
-                        activity.resources.configuration
-                    )
+                // Manually created Resources do not receive Android's configuration
+                // updates. Reuse them only for the same theme, locale and display.
+                val cached = moduleResourcesCache[moduleApkPath]
+                if (cached != null && cached.configuration == host.configuration) {
+                    return@synchronized cached
+                }
+                val assets = AssetManager::class.java.getDeclaredConstructor().newInstance()
+                val addAssetPath = AssetManager::class.java.getMethod("addAssetPath", String::class.java)
+                check(addAssetPath.invoke(assets, moduleApkPath) as Int != 0) {
+                    "Failed to add embedded module asset path: $moduleApkPath"
+                }
+                Resources(assets, host.displayMetrics, Configuration(host.configuration)).also {
+                    moduleResourcesCache[moduleApkPath] = it
                 }
             }
         }.getOrElse {

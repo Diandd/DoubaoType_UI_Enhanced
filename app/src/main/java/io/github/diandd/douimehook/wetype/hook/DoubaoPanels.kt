@@ -33,7 +33,6 @@ internal object DoubaoPanels {
     private const val TOOLBAR = INPUT + "toolbar.container.ImeToolBarContainer"
     private const val CLIPBOARD = INPUT + "toolbar.clipboard.ToolbarClipboardLayoutImpl"
     private const val HINTS = INPUT + "toolbar.hints.ToolBarHintsLayoutImpl"
-    private const val POPUP = "com.bytedance.android.input.popup."
     private const val SPEECH = "com.bytedance.android.input.speech.view."
     private const val WRITER = INPUT + "aiwrite.AiPanelView"
     private const val TRANSLATION = INPUT + "translation.TranslationPanel"
@@ -213,7 +212,7 @@ internal object DoubaoPanels {
         DoubaoViews.find(view, "viewPager") != null && DoubaoViews.find(view, "indicatorLayout") != null
 
     private fun bindEditor(content: ViewGroup) {
-        if (editors.containsKey(content) || !isEditor(content)) return
+        if (editors.containsKey(content)) return
         editors[content] = false
         content.addOnAttachStateChangeListener(EditorListener)
         if (content.isAttachedToWindow) EditorListener.onViewAttachedToWindow(content)
@@ -225,15 +224,11 @@ internal object DoubaoPanels {
     fun install() {
         // Observe Doubao's own window manager after showAtLocation. Never
         // intercept framework popups, clipboard APIs or editor gestures.
-        loadClassOrNull(POPUP + "v")?.declaredMethods?.firstOrNull {
-            it.name == "j" && it.returnType == Void.TYPE && it.parameterCount == 2 &&
-                it.parameterTypes[0].name == POPUP + "t" && it.parameterTypes[1] == Integer.TYPE
-        }?.hookAfter { p ->
+        DoubaoPopups.showMethod()?.hookAfter { p ->
             val popup = p[0] as? PopupWindow ?: return@hookAfter
             if (!popup.isShowing) return@hookAfter
-            if (popup.javaClass.name == POPUP + "g") {
-                (popup.contentView as? ViewGroup)?.let(::bindEditor)
-            } else DoubaoPopups.bindWindow(popup)
+            val content = popup.contentView as? ViewGroup ?: return@hookAfter
+            if (isEditor(content)) bindEditor(content) else DoubaoPopups.bindWindow(popup)
         }
         loadClassOrNull(TOOLS + "ToolboxItemView")?.declaredMethods?.firstOrNull {
             it.name == "a" && it.parameterCount == 0 && it.returnType == Void.TYPE

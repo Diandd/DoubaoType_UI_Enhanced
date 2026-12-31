@@ -517,9 +517,25 @@ internal object DoubaoKeyboard {
         val view = p.thisObject as? View ?: return
         val state = states[view] ?: return
         val rect = p[rectIndex] as? Rect ?: return
-        if (state.tip.contains(rect.exactCenterX(), rect.exactCenterY())) return
         val gravity = p[3] as Int
         if (rect.isEmpty || gravity and 32 == 0) return
+        val field = if (p[rectIndex + 1] == true) softScaleField else scaleField
+        val scale = field?.getDouble(view)?.toFloat() ?: return
+        if (!scale.isFinite() || scale <= 0f) return
+        val size = p[2] as Int
+        if (state.tip.contains(rect.exactCenterX(), rect.exactCenterY())) {
+            if (gravity and 4 == 0 || size <= 0 || '\n' in text) return
+            val paint = state.glyphPaint
+            paint.typeface = p[1] as? Typeface
+            paint.textSize = size * scale
+            paint.letterSpacing = p[rectIndex - 1] as Float
+            val ink = state.ink
+            paint.getTextBounds(text, 0, text.length, ink)
+            paint.getFontMetricsInt(state.metrics)
+            val dy = doubaoTipOffset(rect.height(), state.metrics.top, state.metrics.bottom, ink.top, ink.bottom)
+            if (dy != 0) p[rectIndex] = Rect(rect).apply { offset(0, dy) }
+            return
+        }
         val key = state.keys.at(rect.exactCenterX(), rect.exactCenterY())
         // The native T9 corner digit has its own slot, outside the centered
         // caption. Keep its top padding after moving the visible upper edge.
@@ -535,10 +551,6 @@ internal object DoubaoKeyboard {
                 rect.width().toFloat() / rail.width(), rect.height().toFloat() / rail.height(),
                 (rect.exactCenterX() - rail.exactCenterX()) / rail.width(),
                 (rect.exactCenterY() - rail.top) / rail.height()))) return
-        val field = if (p[rectIndex + 1] == true) softScaleField else scaleField
-        val scale = field?.getDouble(view)?.toFloat() ?: return
-        if (!scale.isFinite() || scale <= 0f) return
-        val size = p[2] as Int
         val cx = key?.cx ?: rail.exactCenterX()
         val cy = key?.cy ?: rect.exactCenterY()
         val w = (key?.width ?: rail.width()).toFloat()

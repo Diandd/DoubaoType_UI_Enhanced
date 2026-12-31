@@ -1,8 +1,10 @@
 pluginManagement {
     repositories {
-        gradlePluginPortal()
-        google()
+        google {
+            content { includeGroupByRegex("com[.]android(\\..*)?|androidx[.].*|com[.]google[.].*") }
+        }
         mavenCentral()
+        gradlePluginPortal()
     }
 }
 

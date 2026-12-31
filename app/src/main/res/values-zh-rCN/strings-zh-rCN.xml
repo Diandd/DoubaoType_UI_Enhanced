@@ -101,7 +101,6 @@
     <string name="settings_candidate_pinyin_margin_title">拼音左边距</string>
     <string name="settings_candidate_pinyin_margin_desc">编辑候选栏内显拼音的左边距</string>
 
-    <string name="settings_save_short">保存</string>
     <string name="settings_save_title">保存设置</string>
     <string name="settings_save_desc">同时保存浅色与深色模式的外观设置</string>
     <string name="settings_reset_title">重置当前模式外观</string>

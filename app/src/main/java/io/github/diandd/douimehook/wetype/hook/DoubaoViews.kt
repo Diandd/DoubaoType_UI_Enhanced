@@ -14,6 +14,7 @@ import android.widget.TextView
 import io.github.diandd.douimehook.wetype.settings.CANDIDATE_COLOR_GROUP_ID
 import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
 import io.github.diandd.douimehook.xposed.*
+import java.lang.reflect.Field
 import java.util.WeakHashMap
 import kotlin.math.roundToInt
 
@@ -26,6 +27,34 @@ internal object DoubaoViews {
     private const val PHRASE_ITEM = BAR + "widgets.CandidateItemCommonPhraseView"
     private const val LIST = BAR + "views.CandidateListView"
     private const val IDLE = BAR + "views.CandidateIdleView"
+    private class Toolbox(val refresh: String, val mode: Field, val config: Field, val style: Field) {
+        fun isDefault(view: View): Boolean = runCatching {
+            mode.getInt(view) != 1 && (style.get(config.get(view)) as? Enum<*>)?.name == "DEFAULT"
+        }.getOrDefault(false)
+    }
+    private var toolbox: Toolbox? = null
+
+    // CandidateIdleView moved its logo state and refresh method together.
+    // Check the concrete style type once. A missing mode must never allow an avatar override.
+    private fun resolveToolbox(type: Class<*>): Toolbox? {
+        for ((modeName, configName, refresh) in listOf(Triple("l", "m", "z"), Triple("k", "l", "x"))) {
+            val match = runCatching {
+                val mode = type.getDeclaredField(modeName)
+                if (mode.type != Integer.TYPE) return@runCatching null
+                val config = type.getDeclaredField(configName)
+                val style = config.type.declaredFields.singleOrNull {
+                    it.type.name == BAR + "config.ToolboxStyle" && it.type.isEnum
+                } ?: return@runCatching null
+                mode.isAccessible = true
+                config.isAccessible = true
+                style.isAccessible = true
+                Toolbox(refresh, mode, config, style)
+            }.getOrNull()
+            if (match != null) return match
+        }
+        return null
+    }
+
     private val ids = hashMapOf<String, Int>()
     fun id(view: View, name: String) =
         ids.getOrPut(name) { view.resources.getIdentifier(name, "id", PACKAGE) }
@@ -136,14 +165,31 @@ internal object DoubaoViews {
                 it.name == "setSegments" && it.parameterTypes.sameAs(List::class.java)
             }?.hookAfter { p -> refreshCandidate(p.thisObject as View) }
         }
-        loadClassOrNull(IDLE)?.declaredMethods?.filter {
-            it.name == "onLayout" || (it.name == "x" && it.parameterCount == 0 && it.returnType == Void.TYPE)
-        }?.forEach { m ->
-            m.hookAfter { p -> toolbar(p.thisObject as View) }
+        loadClassOrNull(IDLE)?.let { type ->
+            val binding = resolveToolbox(type) ?: return@let
+            toolbox = binding
+            type.declaredMethods.filter {
+                it.name == "onLayout" ||
+                    (it.name == binding.refresh && it.parameterCount == 0 && it.returnType == Void.TYPE)
+            }.forEach { method ->
+                method.hookAfter { p -> toolbar(p.thisObject as View) }
+            }
         }
-        loadClassOrNull(LIST)?.declaredMethods?.filter {
-            it.name == "onSizeChanged" || it.name == "onVisibilityChanged"
-        }?.forEach { m -> m.hookAfter { p -> styleList(p.thisObject as View) } }
+        loadClassOrNull(LIST)?.declaredMethods?.let { methods ->
+            // The candidate strip updates its padding in onSizeChanged (1.5.11)
+            // or onMeasure (1.5.13). Only observe the one the host implements.
+            val size = methods.firstOrNull {
+                it.name == "onSizeChanged" && it.parameterTypes.sameAs(Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE)
+            } ?: methods.firstOrNull {
+                it.name == "onMeasure" && it.parameterTypes.sameAs(Integer.TYPE, Integer.TYPE)
+            }
+            val visibility = methods.firstOrNull {
+                it.name == "onVisibilityChanged" && it.parameterTypes.sameAs(View::class.java, Integer.TYPE)
+            }
+            for (method in listOfNotNull(size, visibility)) {
+                method.hookAfter { p -> styleList(p.thisObject as View) }
+            }
+        }
         DoubaoPanels.install()
     }
 
@@ -214,10 +260,7 @@ internal object DoubaoViews {
             logos.remove(icon)?.let { restoreLogo(icon, it) }
             return
         }
-        val custom = runCatching {
-            container.getObjectAs<Int>("k") != 1 &&
-                container.getObjectAs<Any>("l")?.getObjectAs<Enum<*>>("a")?.name == "DEFAULT"
-        }.getOrDefault(false)
+        val custom = toolbox?.isDefault(container) == true
         val current = icon.drawable as? WeTypeIconDrawable
         val svg = if (custom) current ?: WeTypeIconDrawable { true } else null
         if (svg == null || !svg.hasCustomIcon(source)) {
@@ -242,7 +285,7 @@ internal object DoubaoViews {
     }
 
     private fun restoreLogo(icon: ImageView, old: Logo) {
-        // If x() already installed a new image, its padding belongs to that new style.
+        // If the host already installed a new image, its padding belongs to that new style.
         val ours = icon.drawable is WeTypeIconDrawable
         if (ours) icon.setImageDrawable(old.original)
         if (icon.imageTintList == null && old.tint != null) icon.imageTintList = old.tint
@@ -351,6 +394,7 @@ internal object DoubaoViews {
         padding.clear()
         logos.forEach { (icon, old) -> restoreLogo(icon, old) }
         logos.clear()
+        toolbox = null
         backdrops.forEach { (v, bg) -> v.alpha = bg.alpha; v.background = bg.background }
         backdrops.clear()
         render = null

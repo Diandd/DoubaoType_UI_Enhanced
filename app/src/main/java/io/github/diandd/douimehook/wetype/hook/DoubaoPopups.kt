@@ -1,14 +1,17 @@
 package io.github.diandd.douimehook.wetype.hook
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.PopupWindow
 import io.github.diandd.douimehook.xposed.*
+import java.lang.reflect.Method
 import java.util.WeakHashMap
 
 /** Only windows created by the IME. No system-wide PopupWindow or Canvas hooks. */
@@ -24,13 +27,37 @@ internal object DoubaoPopups : View.OnAttachStateChangeListener {
     }
     private val bindings = WeakHashMap<View, Binding>()
 
+    // Several obfuscated names were reassigned to unrelated classes in 1.5.13.
+    // Validate the entire signature before installing a hook on either version.
+    fun showMethod(): Method? = listOf("y", "v").firstNotNullOfOrNull { owner ->
+        loadClassOrNull(POP + owner)?.declaredMethods?.singleOrNull { method ->
+            val args = method.parameterTypes
+            method.name == "j" && method.returnType == Void.TYPE && args.size == 2 &&
+                args[0].name.startsWith(POP) && PopupWindow::class.java.isAssignableFrom(args[0]) &&
+                args[1] == Integer.TYPE
+        }
+    }
+
+    private fun popupMethod(
+        names: List<String>, anchor: String, name: String, vararg parameters: Class<*>
+    ): Method? = names.firstNotNullOfOrNull { suffix ->
+        val type = loadClassOrNull(POP + suffix) ?: return@firstNotNullOfOrNull null
+        if (!PopupWindow::class.java.isAssignableFrom(type)) return@firstNotNullOfOrNull null
+        if (type.declaredConstructors.none {
+                val args = it.parameterTypes
+                args.size == 2 && args[0] == Context::class.java && args[1].name == anchor
+            }) return@firstNotNullOfOrNull null
+        type.declaredMethods.singleOrNull {
+            it.name == name && it.returnType == Void.TYPE && it.parameterTypes.contentEquals(parameters)
+        }
+    }
+
     fun install() {
         for (name in listOf(MENU, TOAST)) hookPaint(name)
         // Guide windows can be opened from KeyboardJni without going through
         // the IME window manager. a(boolean) configures their leading icon.
-        loadClassOrNull(POP + "i")?.declaredMethods?.firstOrNull {
-            it.name == "a" && it.returnType == Void.TYPE && it.parameterTypes.sameAs(java.lang.Boolean.TYPE)
-        }?.hookAfter { p -> bindWindow(p.thisObject as PopupWindow) }
+        popupMethod(listOf("l", "i"), POP + "WindowId", "a", java.lang.Boolean.TYPE)
+            ?.hookAfter { p -> bindWindow(p.thisObject as PopupWindow) }
         loadClassOrNull(BASE + "keyboard.aichat.AiChatMenuView")?.declaredMethods?.firstOrNull {
             it.name == "i" && it.returnType == Void.TYPE && it.parameterTypes.sameAs(Integer.TYPE)
         }?.hookAfter { p ->
@@ -44,11 +71,49 @@ internal object DoubaoPopups : View.OnAttachStateChangeListener {
             val popup = p.thisObject as PopupWindow
             if (popup.isShowing) bindWindow(popup)
         }
-        loadClassOrNull(POP + "h")?.declaredMethods?.firstOrNull {
-            it.name == "b" && it.returnType == Void.TYPE && it.parameterTypes.sameAs(Integer.TYPE, Integer.TYPE)
-        }?.hookAfter { p ->
+        val preview = popupMethod(listOf("k", "h"), View::class.java.name, "b", Integer.TYPE, Integer.TYPE)
+            ?: return
+        preview.hookAfter { p ->
             val popup = p.thisObject as PopupWindow
             if (popup.isShowing) (popup.contentView?.parent as? View)?.let { bind(it, Kind.PREVIEW) }
+        }
+        hookPreviewText(preview.declaringClass)
+    }
+
+    // The swipe preview has its own View.onDraw, separate from KeyboardView.
+    // Read the very same paint and cached metrics. Never mutate the host paint.
+    private fun hookPreviewText(window: Class<*>) {
+        val type = window.declaredFields.singleOrNull {
+            it.type.name.startsWith(window.name + "$") && View::class.java.isAssignableFrom(it.type)
+        }?.type ?: return
+        val draw = type.declaredMethods.singleOrNull {
+            it.name == "onDraw" && it.parameterTypes.sameAs(Canvas::class.java)
+        } ?: return
+        fun Class<*>.singleField(fieldType: Class<*>) = declaredFields.singleOrNull { it.type == fieldType }
+            ?.apply { isAccessible = true }
+        val owner = type.singleField(window) ?: return
+        val text = window.singleField(String::class.java) ?: return
+        val brush = type.singleField(Paint::class.java) ?: return
+        val font = type.singleField(Paint.FontMetricsInt::class.java) ?: return
+        val ink = Rect()
+        HookEnvironment.registerHook(draw, "preview-label") { chain ->
+            val view = chain.thisObject as? View ?: return@registerHook chain.proceed()
+            val canvas = chain.args[0] as? Canvas ?: return@registerHook chain.proceed()
+            val caption = text.get(owner.get(view) ?: return@registerHook chain.proceed()) as? String
+            val paint = brush.get(view) as? Paint
+            val metrics = font.get(view) as? Paint.FontMetricsInt
+            if (caption.isNullOrBlank() || caption.any { it.isSurrogate() || it in '\ue000'..'\uf8ff' } ||
+                paint == null || metrics == null) return@registerHook chain.proceed()
+            paint.getTextBounds(caption, 0, caption.length, ink)
+            val dy = doubaoTipOffset(view.height, metrics.top, metrics.bottom, ink.top, ink.bottom)
+            if (dy == 0) return@registerHook chain.proceed()
+            val save = canvas.save()
+            try {
+                canvas.translate(0f, dy.toFloat())
+                chain.proceed()
+            } finally {
+                canvas.restoreToCount(save)
+            }
         }
     }
 

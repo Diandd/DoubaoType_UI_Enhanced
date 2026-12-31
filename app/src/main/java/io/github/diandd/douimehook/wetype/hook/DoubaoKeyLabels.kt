@@ -13,6 +13,17 @@ internal enum class DoubaoLabel {
     LETTER, LOWER, GROUP, DIGIT, FUNCTION, SYMBOL, HINT, PAIRED_MARK
 }
 
+// The host centers the font box, which can be noticeably taller on one
+// side than the ink (especially for a dot). Keep each option in its own slot.
+internal fun doubaoTipOffset(
+    height: Int, fontTop: Int, fontBottom: Int, inkTop: Int, inkBottom: Int
+): Int {
+    if (height <= 0 || inkBottom <= inkTop || inkBottom - inkTop > height) return 0
+    val baseline = height / 2 - (fontTop + fontBottom) / 2
+    val shift = (height * .5f - baseline - (inkTop + inkBottom) * .5f).roundToInt()
+    return if (abs(shift) <= height * .4f) shift else 0
+}
+
 internal fun doubaoLabel(
     text: String, boxWidth: Float, boxHeight: Float, offsetX: Float, offsetY: Float, em: Float
 ): DoubaoLabel? {

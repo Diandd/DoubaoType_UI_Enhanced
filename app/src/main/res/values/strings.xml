@@ -101,7 +101,6 @@
     <string name="settings_candidate_pinyin_margin_title">Candidate pinyin left margin</string>
     <string name="settings_candidate_pinyin_margin_desc">Edit the left padding of the pinyin area.</string>
 
-    <string name="settings_save_short">Save</string>
     <string name="settings_save_title">Save settings</string>
     <string name="settings_save_desc">Save the light and dark appearance settings together</string>
     <string name="settings_reset_title">Reset current appearance</string>

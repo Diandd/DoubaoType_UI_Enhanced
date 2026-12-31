@@ -4,6 +4,7 @@ import java.io.File
 
 // Host code runs inside the IME, so its context reports the IME package.
 internal const val MODULE_PACKAGE_NAME = BuildConfig.APPLICATION_ID
+internal const val DOUBAO_PACKAGE = "com.bytedance.android.doubaoime"
 
 object ModuleRuntime {
     @Volatile
