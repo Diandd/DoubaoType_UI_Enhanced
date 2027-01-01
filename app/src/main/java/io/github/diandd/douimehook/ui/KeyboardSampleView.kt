@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Region
+import android.graphics.Typeface
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -73,6 +74,10 @@ import io.github.diandd.douimehook.wetype.settings.DOUBAO_BLUE
 import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
 
 internal data class PreviewStyle(
+    val keyFace: Typeface?,
+    val candidateFollowsKeyFont: Boolean,
+    val layout: SwipeLayout,
+    val backLeft: Boolean,
     val dark: Boolean,
     val keys: Int,
     val keyHeight: Float,
@@ -92,15 +97,17 @@ internal data class PreviewStyle(
 
 internal data class SwipeSample(
     val config: SwipeShortcuts, val symbols: Boolean, val height: Float,
-    val layout: SwipeLayout, val backLeft: Boolean, val colors: Boolean = false, val edit: (Char) -> Unit
+    val layout: SwipeLayout, val colors: Boolean = false, val edit: (Char) -> Unit
 ) {
     val bindings get() = config.bindingsFor(layout)
 }
 
 /** The dropdown uses the keyboard painter. Automatic follows the live sample height. */
 @Composable
-internal fun SwipeHintKey(mode: SwipeHint, sample: SwipeSample, modifier: Modifier) {
-    val painter = remember { SwipePainter() }
+internal fun SwipeHintKey(mode: SwipeHint, sample: SwipeSample, keyFace: Typeface?, modifier: Modifier) {
+    val assets = LocalContext.current.assets
+    val face = remember(keyFace, assets) { keyFace ?: SfSymbols.getTypeface(assets) }
+    val painter = remember(face) { SwipePainter(face) }
     val copy = remember { SwipeBinding(SwipeAction.COPY) }
     val ink = MiuixTheme.colorScheme.onSurface
     val chinese = LocalConfiguration.current.locales[0].language == "zh"
@@ -108,7 +115,9 @@ internal fun SwipeHintKey(mode: SwipeHint, sample: SwipeSample, modifier: Modifi
         DoubaoLabel.LETTER, "C", sample.height, KeyboardSample.LETTER, 0f, KeyboardSample.WIDTH, sample.symbols
     )
     val hint = if (mode == SwipeHint.AUTO) effectiveSwipeHint(mode, room, KeyboardSample.LETTER) else mode
-    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER } }
+    val paint = remember(face) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = face }
+    }
     androidx.compose.foundation.Canvas(modifier.size(32.dp, 40.dp)) {
         val w = size.width
         val h = size.height
@@ -143,7 +152,7 @@ internal fun KeyboardSampleView(
 ) {
     val context = LocalContext.current
     val assets = context.assets
-    val paint = remember(assets) { KeyboardPainter(assets) }
+    val paint = remember(assets, style.keyFace) { KeyboardPainter(assets, style.keyFace) }
     val bar = if (toolbar) {
         val speak = stringResource(R.string.settings_preview_speak)
         remember(context, style.dark, speak) { IdleToolbar(context.applicationContext, style.dark, speak, assets) }
@@ -153,10 +162,10 @@ internal fun KeyboardSampleView(
     )
     val keysLabel = stringResource(R.string.settings_preview_keys)
     val height = swipe?.height ?: style.keyHeight
-    val geometry = remember(style.keyCorner, toolbar, emojiKey, height, swipe?.layout, swipe?.backLeft) {
-        val keys = if (swipe != null && swipe.layout.grid)
-            KeyboardSample.grid(swipe.layout, swipe.backLeft, emojiKey)
-        else KeyboardSample.forPreview(toolbar, emojiKey)
+    val geometry = remember(style.keyCorner, toolbar, emojiKey, height, style.layout, style.backLeft) {
+        val keys = if (style.layout.grid)
+            KeyboardSample.grid(style.layout, style.backLeft, emojiKey)
+        else KeyboardSample.forPreview(toolbar, emojiKey, style.layout)
         KeyGeometry(style.keyCorner, keys, height)
     }
     val chinese = LocalConfiguration.current.locales[0].language == "zh"
@@ -263,7 +272,7 @@ private fun SwipeTargets(
 
 /** Layout only. Draw the actual keys on the settings card, without another keyboard background. */
 @Composable
-internal fun NumberPadOrder(backLeft: Boolean, dark: Boolean) {
+internal fun NumberPadOrder(backLeft: Boolean, dark: Boolean, keyFace: Typeface?) {
     val symbols = stringResource(R.string.settings_number_symbols)
     val description = stringResource(
         if (backLeft) R.string.settings_number_order_left else R.string.settings_number_order_default
@@ -276,7 +285,7 @@ internal fun NumberPadOrder(backLeft: Boolean, dark: Boolean) {
                 .clearAndSetSemantics { contentDescription = description }
                 .drawWithCache {
                     val row = KeyGeometry(WeTypeSettings.DEFAULT_KEY_CORNER_RADIUS, KeyboardSample.numberPadRow(backLeft, symbols))
-                    val painter = KeyboardPainter(assets)
+                    val painter = KeyboardPainter(assets, keyFace)
                     val scale = size.width / KeyboardSample.WIDTH
                     onDrawBehind {
                         drawIntoCanvas { canvas ->
@@ -313,7 +322,7 @@ private data class BarEdges(
     val tools: KeyboardSample.ToolbarLayout = KeyboardSample.ToolbarLayout(12f)
 )
 
-private class KeyboardPainter(private val assets: AssetManager) {
+private class KeyboardPainter(private val assets: AssetManager, private val keyFace: Typeface?) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val bounds = RectF()
@@ -347,26 +356,30 @@ private class KeyboardPainter(private val assets: AssetManager) {
         return cachedEdges
     }
 
-    private fun label(c: Canvas, value: String, x: Float, y: Float, size: Float, color: Int) {
+    private fun label(c: Canvas, value: String, x: Float, y: Float, size: Float, color: Int, face: Typeface? = null) {
+        text.typeface = face
         text.textSize = size
         text.color = color
         c.drawText(value, x, y - (text.ascent() + text.descent()) / 2, text)
+        text.typeface = null
     }
 
     fun candidates(c: Canvas, s: PreviewStyle, edges: BarEdges) {
         // The host has separate scrollers for the composing string and the selected word.
+        val face = if (s.candidateFollowsKeyFont) textFace else null
+        text.typeface = face
         text.textSize = 12f
         val pinyin = KeyboardSample.PINYIN
         val pinyinX = KeyboardSample.start(s.pinyinMargin, edges.composition) + text.measureText(pinyin) / 2f
-        label(c, pinyin, pinyinX, 12f, 12f, s.candidate)
+        label(c, pinyin, pinyinX, 12f, 12f, s.candidate, face)
         val left = KeyboardSample.start(s.candidateMargin, edges.word)
         val radius = CandidateAppearance.radius(s.candidateCorner.toFloat(), 1f)
         fill.color = CandidateAppearance.fill(s.dark, s.candidateAlpha)
         c.drawRoundRect(left, 23f, left + KeyboardSample.FIRST_WIDTH, 56f, radius, radius, fill)
-        label(c, KeyboardSample.FIRST_WORD, left + KeyboardSample.FIRST_WIDTH / 2f, 39.5f, KeyboardSample.WORD_SIZE, s.candidate)
+        label(c, KeyboardSample.FIRST_WORD, left + KeyboardSample.FIRST_WIDTH / 2f, 39.5f, KeyboardSample.WORD_SIZE, s.candidate, face)
         val divider = KeyboardSample.DIVIDER - edges.arrowShift
         KeyboardSample.wordCenters(left, divider).forEachIndexed { i, x ->
-            label(c, KeyboardSample.alternatives[i], x, 39.5f, KeyboardSample.WORD_SIZE, foreground(s))
+            label(c, KeyboardSample.alternatives[i], x, 39.5f, KeyboardSample.WORD_SIZE, foreground(s), face)
         }
         fill.color = if (s.dark) 0x52ffffff else 0x32000000
         fill.strokeWidth = 1f
@@ -395,14 +408,16 @@ private class KeyboardPainter(private val assets: AssetManager) {
             when (key.title) {
                 "arrow.left", "arrow.up" -> SfSymbols.drawSymbol(this, assets, key.title, bounds,
                     height * .4f, if (back) Color.WHITE else disabled, fitFraction = .78f)
-                "0" -> SfSymbols.drawText(this, assets, key.title, bounds, height * .46f, color)
-                "." -> SfSymbols.drawText(this, assets, key.title, bounds.centerX(), height * .61f, height * .36f, color)
-                else -> SfSymbols.drawText(this, assets, key.title, bounds, height * .355f, color)
+                "0" -> SfSymbols.drawText(this, assets, key.title, bounds, height * .46f, color, typeface = keyFace)
+                "." -> SfSymbols.drawText(this, assets, key.title, bounds.centerX(), height * .61f, height * .36f, color,
+                    typeface = keyFace)
+                else -> SfSymbols.drawText(this, assets, key.title, bounds, height * .355f, color, typeface = keyFace)
             }
         }
     }
 
-    private val hints = SwipePainter()
+    private val textFace = keyFace ?: SfSymbols.getTypeface(assets)
+    private val hints = SwipePainter(textFace)
 
     fun keyboard(
         c: Canvas, s: PreviewStyle, rows: Int, geometry: KeyGeometry, swipe: SwipeSample?,
@@ -424,47 +439,52 @@ private class KeyboardPainter(private val assets: AssetManager) {
             c.drawPath(path, fill)
             if (s.contour && fill.alpha != 0) geometry.contour.draw(c, path, 0f, 0f, width, height, s.dark)
             bounds.set(0f, 0f, width, height)
-            val grid = swipe?.layout?.grid == true
-            val id = swipe?.layout?.keyFor(k.title)
-            if (grid && swipe != null && id != null) {
-                val digit = swipe.layout == SwipeLayout.NUMBERS
+            val id = s.layout.keyFor(k.title)
+            if (s.layout.grid && id != null) {
+                val digit = s.layout == SwipeLayout.NUMBERS
                 val size = when {
                     digit -> height * .44f
                     k.title == "通配" || k.title == "@#" -> height * .30f
                     else -> height * .35f
                 }
-                SfSymbols.drawText(c, assets, k.title, x, y, size, ink)
-                if (swipe.symbols && k.hint.isNotEmpty())
-                    SfSymbols.drawText(c, assets, k.hint, width * .86f, height * .18f, height * .18f, secondary)
-                swipe.bindings[id]?.let { binding ->
+                SfSymbols.drawText(c, assets, k.title, x, y, size, ink, typeface = keyFace)
+                if (swipe?.symbols != false && k.hint.isNotEmpty())
+                    SfSymbols.drawText(c, assets, k.hint, width * .86f, height * .18f, height * .18f, secondary,
+                        typeface = keyFace)
+                swipe?.bindings?.get(id)?.let { binding ->
                     hints.mark(c, binding, swipe.config.mode, chinese, x, height, swipeHintWidth(width, height, true),
                         height * (if (digit) .335f else .36f), secondary, swipe.config.accent(binding.action, s.dark))
                 }
             } else when (k.title) {
                 "rail" -> {
-                    val marks = if (swipe?.layout == SwipeLayout.NUMBERS) "%+-*" else "，。？！"
+                    val marks = if (s.layout == SwipeLayout.NUMBERS) "%+-*" else "，。？！"
                     for (i in marks.indices) {
                         if (i > 0) {
                             fill.color = if (s.dark) 0x18ffffff else 0x10000000
                             c.drawRect(0f, height * i / 4f, width, height * i / 4f + .6f, fill)
                         }
-                        SfSymbols.drawText(c, assets, marks[i].toString(), x, height * (i + .5f) / 4f, 13f, ink)
+                        SfSymbols.drawText(c, assets, marks[i].toString(), x, height * (i + .5f) / 4f, 13f, ink,
+                            typeface = keyFace)
                     }
                 }
                 "return", "arrow.left" -> SfSymbols.drawSymbol(c, assets, k.title, bounds, 14f, ink)
-                "空格" -> label(c, k.title, x, y, 11.5f, ink)
+                "空格", "分词", "拼音" -> label(c, k.title, x, y, 11.5f, ink, keyFace)
                 "" -> Unit
                 "face.smiling" -> SfSymbols.drawSymbol(c, assets, k.title, bounds, height * .4f, ink, fitFraction = .78f)
                 "delete.left", "shift" -> SfSymbols.drawSymbol(c, assets, k.title, bounds, 15f, ink)
                 "mic", "arrow.up" -> SfSymbols.drawSymbol(c, assets, k.title, bounds, 14f, secondary)
-                "搜索" -> label(c, k.title, x, y, 13f, Color.WHITE)
-                "分词" -> label(c, k.title, x, y, 11.5f, ink)
+                "搜索" -> label(c, k.title, x, y, 13f, Color.WHITE, keyFace)
                 "中英" -> {
-                    label(c, "中", x - 4f, y - 5f, 11f, ink)
-                    label(c, "英", x + 5f, y + 5f, 10f, secondary)
+                    val mode = when (s.layout) {
+                        SwipeLayout.WUBI -> "五"
+                        SwipeLayout.STROKE -> "笔"
+                        else -> "中"
+                    }
+                    label(c, mode, x - 4f, y - 5f, 11f, ink, keyFace)
+                    label(c, "英", x + 5f, y + 5f, 10f, secondary, keyFace)
                 }
                 "123", "#+=" -> SfSymbols.drawText(c, assets, k.title, bounds,
-                    if (k.title == "123" && width >= height * 1.12f) 15f else 13f, ink)
+                    if (k.title == "123" && width >= height * 1.12f) 15f else 13f, ink, typeface = keyFace)
                 else -> {
                     val pair = k.title == "，"
                     val showSymbol = !pair && k.hint.isNotEmpty() && swipe?.symbols != false
@@ -474,14 +494,14 @@ private class KeyboardPainter(private val assets: AssetManager) {
                     val mainY = y + doubaoLineCenter(lower, k.title, height, width,
                         if (pair) y else 0f, KeyboardSample.WIDTH, hasSwipeHint = showSymbol)
                     if (pair) {
-                        SfSymbols.drawText(c, assets, k.hint, x, hintY, 12f, secondary)
+                        SfSymbols.drawText(c, assets, k.hint, x, hintY, 12f, secondary, typeface = keyFace)
                     } else if (showSymbol) {
                         val halfW = width * DOUBAO_HINT_WIDTH / 2
                         val halfH = height * DOUBAO_HINT_HEIGHT / 2
                         bounds.set(x - halfW, hintY - halfH, x + halfW, hintY + halfH)
-                        SfSymbols.drawText(c, assets, k.hint, bounds, 8f, secondary)
+                        SfSymbols.drawText(c, assets, k.hint, bounds, 8f, secondary, typeface = keyFace)
                     }
-                    SfSymbols.drawText(c, assets, k.title, x, mainY, 16f, ink)
+                    SfSymbols.drawText(c, assets, k.title, x, mainY, 16f, ink, typeface = keyFace)
                     if (!pair && swipe != null && id != null) swipe.bindings[id]?.let { binding ->
                         hints.mark(c, binding, swipe.config.mode, chinese, x, height, width,
                             height - mainY - 16f * .37f, secondary, swipe.config.accent(binding.action, s.dark))
@@ -507,7 +527,7 @@ private class KeyboardPainter(private val assets: AssetManager) {
             bounds.set(cx - d / 2, key.y - d - 3, cx + d / 2, key.y - 3)
             fill.color = plate
             c.drawRoundRect(bounds, radius, radius, fill)
-            SfSymbols.drawText(c, assets, key.hint, bounds, 20f, ink)
+            SfSymbols.drawText(c, assets, key.hint, bounds, 20f, ink, typeface = keyFace)
         }
     }
 }

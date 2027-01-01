@@ -13,6 +13,8 @@ internal class ProfileHistory(initial: Profiles) {
     var canUndo by mutableStateOf(false)
         private set
 
+    fun fontIds(): Set<String> = previous.mapTo(mutableSetOf(current.keyFont.fileId)) { it.keyFont.fileId }
+
     fun record(next: Profiles, gesture: Any? = null) {
         if (next == current) return
         if (gesture == null || gesture !== lastGesture) {

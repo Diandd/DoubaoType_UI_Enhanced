@@ -4,6 +4,7 @@ import android.content.res.ColorStateList
 import io.github.diandd.douimehook.wetype.graphics.CandidateAppearance
 import android.graphics.Rect
 import android.graphics.Outline
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
@@ -155,6 +156,7 @@ internal object DoubaoViews {
                 }
             }
         }
+        DoubaoCandidateFonts.install()
         // All three setters use 1 for the first candidate, 2 for pin mode.
         // Pinyin items rebuild their TextViews *after* applying the item state.
         for ((name, setter) in listOf(ITEM to "b", PINYIN_ITEM to "a", PHRASE_ITEM to "a")) {
@@ -165,6 +167,22 @@ internal object DoubaoViews {
             if (name == PINYIN_ITEM) methods.firstOrNull {
                 it.name == "setSegments" && it.parameterTypes.sameAs(List::class.java)
             }?.hookAfter { p -> refreshCandidate(p.thisObject as View) }
+            // The host can set its font again after both the item state and setSegments.
+            methods.firstOrNull {
+                it.returnType == Void.TYPE && when (name) {
+                    PINYIN_ITEM -> it.parameterTypes.sameAs(TextView::class.java, Typeface::class.java)
+                    ITEM -> it.name == "c" && it.parameterCount == 0
+                    else -> it.name == "b" && it.parameterCount == 0
+                }
+            }?.hookAfter { p ->
+                val item = p.thisObject as View
+                val text = when (item) {
+                    is TextView -> item
+                    is ViewGroup -> if (name == PINYIN_ITEM) p[0] else item.getChildAt(0)
+                    else -> null
+                }
+                if (text is TextView) DoubaoCandidateFonts.apply(text)
+            }
         }
         loadClassOrNull(IDLE)?.let { type ->
             val binding = resolveToolbox(type) ?: return@let
@@ -177,6 +195,19 @@ internal object DoubaoViews {
             }
         }
         loadClassOrNull(LIST)?.declaredMethods?.let { methods ->
+            // Pair suggestions and emoji captions receive their font in the
+            // list's item factory, after the label has been populated.
+            val arrow = BAR + "widgets.CandidateItemArrowView"
+            val emoji = BAR + "widgets.CandidateItemEmojiView"
+            methods.filter {
+                it.parameterCount == 2 && !it.parameterTypes[0].isPrimitive &&
+                    (it.returnType == View::class.java || it.returnType.name == arrow)
+            }.forEach { factory ->
+                factory.hookAfter { p ->
+                    val item = p.result as? ViewGroup ?: return@hookAfter
+                    if (item.javaClass.name == arrow || item.javaClass.name == emoji) DoubaoCandidateFonts.row(item)
+                }
+            }
             // The candidate strip updates its padding in onSizeChanged (1.5.11)
             // or onMeasure (1.5.13). Only observe the one the host implements.
             val size = methods.firstOrNull {
@@ -305,7 +336,9 @@ internal object DoubaoViews {
         val settings = WeTypeSettings.readSnapshotXposed(view.resources)
         startInset(view.child("candidate_scroll"), settings.candidateBackgroundLeftMarginDp)
         startInset(view.child("candidate_pinyin_scroll"), settings.candidatePinyinLeftMarginDp)
+        (view.child("candidate_pinyin_normal_text") as? TextView)?.let { DoubaoCandidateFonts.apply(it) }
         val pinyin = view.child("candidate_pinyin_highlight_text") as? TextView ?: return
+        DoubaoCandidateFonts.apply(pinyin)
         val accent = settings.appearanceColors.getValue(CANDIDATE_COLOR_GROUP_ID)
         highlights.getOrPut(pinyin) { pinyin.textColors }
         if (pinyin.currentTextColor != accent) pinyin.setTextColor(accent)
@@ -325,6 +358,7 @@ internal object DoubaoViews {
                 for (i in 0 until count) (item.getChildAt(i) as? TextView)?.let(change)
             }
         }
+        labels { DoubaoCandidateFonts.apply(it) }
         if (!highlighted) {
             val old = candidates.remove(item) ?: return
             // Do not overwrite native pin highlighting or a recycled item's new style.
@@ -359,6 +393,7 @@ internal object DoubaoViews {
     }
 
     fun reconcile(views: List<View>) {
+        DoubaoCandidateFonts.refresh()
         fun visit(view: View) {
             when (view.javaClass.name) {
                 ROOT -> if (view is ViewGroup) {
@@ -379,6 +414,7 @@ internal object DoubaoViews {
     }
 
     fun release() {
+        DoubaoCandidateFonts.release()
         DoubaoPanels.release()
         clearFloating()
         roots.clear()

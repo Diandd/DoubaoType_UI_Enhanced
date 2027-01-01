@@ -16,11 +16,17 @@ internal class HostPreferencesFile(private val file: File) {
         }
     }
 
-    fun read(): Map<String, Any> = withLock {
+    fun read(): Map<String, Any> = withLock { readValues() }
+
+    // Doubao writes its own defaults without our lock. Read just the requested
+    // value and don't create a lock file next to another component's preferences.
+    fun readHostInt(key: String): Int? = readValues(key)[key] as? Int
+
+    private fun readValues(only: String? = null): Map<String, Any> {
         // SharedPreferences retains the backup until a write has completed successfully.
         val source = if (backup.exists()) backup else file
-        if (!source.exists()) return@withLock emptyMap()
-        source.inputStream().buffered().use { input ->
+        if (!source.exists()) return emptyMap()
+        return source.inputStream().buffered().use { input ->
             val parser = XmlPullParserFactory.newInstance().newPullParser()
             parser.setInput(input, "UTF-8")
             check(parser.nextTag() == XmlPullParser.START_TAG && parser.name == "map")
@@ -32,6 +38,7 @@ internal class HostPreferencesFile(private val file: File) {
                 }
                 if (parser.eventType != XmlPullParser.START_TAG || parser.depth != 2) continue
                 val name = parser.getAttributeValue(null, "name") ?: continue
+                if (only != null && name != only) continue
                 val value = parser.getAttributeValue(null, "value")
                 // Appearance settings only use these scalar types; ignore unrelated entries.
                 when (parser.name) {

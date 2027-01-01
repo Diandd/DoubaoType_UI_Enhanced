@@ -3,6 +3,7 @@ package io.github.diandd.douimehook.wetype.graphics
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.LruCache
@@ -14,8 +15,9 @@ import io.github.diandd.douimehook.wetype.settings.SwipeBinding
 import io.github.diandd.douimehook.wetype.settings.SwipeHint
 
 /** Same paths and measurements in the editor and the keyboard. No host resources required. */
-internal class SwipePainter {
+internal class SwipePainter(face: Typeface? = null) {
     private val brush = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = face
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
@@ -23,6 +25,12 @@ internal class SwipePainter {
     private val surface = WeTypeKeyCornerCanvas()
     private data class Caption(val size: Float, val width: Float, val label: String)
     private val captions = LruCache<String, Caption>(32)
+
+    fun useFont(face: Typeface?) {
+        if (brush.typeface == face) return
+        brush.typeface = face
+        captions.evictAll()
+    }
 
     // Keyboard redraws are frequent. Keep truncation local to this painter and
     // recompute when moving between a key and a bubble or resizing the keyboard.

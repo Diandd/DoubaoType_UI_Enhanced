@@ -10,7 +10,6 @@ import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily
 import android.graphics.fonts.FontStyle
 import android.util.LruCache
-import java.util.IdentityHashMap
 import java.util.WeakHashMap
 
 /** SF Pro Text and SF Symbols rendering using the module's font asset. */
@@ -46,7 +45,8 @@ internal object SfSymbols {
 
     private val fontCaches = WeakHashMap<AssetManager, FontCache>()
     private val hostFamilies = WeakHashMap<AssetManager, FontFamily?>()
-    private val glyphCaches = IdentityHashMap<Typeface, GlyphCache>()
+    // Each run holds a Paint and its typeface. Bound these when users try different files.
+    private val glyphCaches = LruCache<Typeface, GlyphCache>(8)
 
     /** SF Pro Text from module assets, followed by the optional host font and system fonts. */
     fun getTypeface(
@@ -146,12 +146,13 @@ internal object SfSymbols {
         color: Int,
         weight: Int = 400,
         hostAssets: AssetManager? = null,
+        typeface: Typeface? = null,
     ): Boolean {
         if (bounds.isEmpty) return false
         return draw(
             canvas, assets, text, bounds.centerX(), bounds.centerY(), sizePx, color, weight,
             symbol = false, maxWidth = bounds.width(), maxHeight = bounds.height(),
-            hostAssets = hostAssets,
+            hostAssets = hostAssets, textFace = typeface,
         )
     }
 
@@ -165,9 +166,10 @@ internal object SfSymbols {
         color: Int,
         weight: Int = 400,
         hostAssets: AssetManager? = null,
+        typeface: Typeface? = null,
     ): Boolean = draw(
         canvas, assets, text, centerX, centerY, sizePx, color, weight, symbol = false,
-        hostAssets = hostAssets,
+        hostAssets = hostAssets, textFace = typeface,
     )
 
     @Synchronized
@@ -184,13 +186,14 @@ internal object SfSymbols {
         maxWidth: Float = Float.POSITIVE_INFINITY,
         maxHeight: Float = Float.POSITIVE_INFINITY,
         hostAssets: AssetManager? = null,
+        textFace: Typeface? = null,
     ): Boolean {
         if (text.isEmpty() || sizePx <= 0f || !sizePx.isFinite() ||
             !centerX.isFinite() || !centerY.isFinite() || maxWidth <= 0f || maxHeight <= 0f
         ) return false
         val opticalSize = if (symbol) SYMBOL_OPTICAL_SIZE else TEXT_OPTICAL_SIZE
-        val typeface = getTypeface(assets, weight, opticalSize, STANDARD_WIDTH, hostAssets) ?: return false
-        val cache = glyphCaches.getOrPut(typeface) { GlyphCache() }
+        val typeface = textFace ?: getTypeface(assets, weight, opticalSize, STANDARD_WIDTH, hostAssets) ?: return false
+        val cache = glyphCaches.get(typeface) ?: GlyphCache().also { glyphCaches.put(typeface, it) }
         val runs = (if (symbol) cache.symbols else cache.text).let { entries ->
             entries.get(text) ?: mutableListOf<GlyphRun>().also { entries.put(text, it) }
         }

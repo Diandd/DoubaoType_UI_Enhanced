@@ -71,6 +71,22 @@
     <string name="settings_apple_key_sounds">Apple-style key sounds</string>
     <string name="settings_apple_key_sounds_desc">Use WeType sounds with Doubao’s key sound switch and volume</string>
     <string name="settings_key_corner_title">Key corner radius</string>
+    <string name="settings_font_title">Key font</string>
+    <string name="settings_candidate_follow_font">Use key font for candidates</string>
+    <string name="settings_candidate_follow_font_desc">Also applies to pinyin and the expanded candidate list</string>
+    <string name="settings_preview_layout">Switch keyboard preview</string>
+    <string name="settings_preview_follow">Follow Doubao</string>
+    <string-array name="settings_font_modes">
+        <item>SF Pro (default)</item>
+        <item>System font</item>
+        <item>Custom font</item>
+    </string-array>
+    <string name="settings_font_import">Import font</string>
+    <string name="settings_font_replace">Replace font</string>
+    <string name="settings_font_loading">Importing font…</string>
+    <string name="settings_font_formats">TTF, OTF or TTC, up to 32 MB</string>
+    <string name="settings_font_missing">Using SF Pro until you import this font on this device</string>
+    <string name="settings_font_error">Choose a valid font file up to 32 MB</string>
     <string name="settings_alpha_title">Background opacity</string>
     <string name="settings_key_opacity_title">Key opacity</string>
     <string name="settings_toolbar_icon_bg_opacity_title">Custom SVG background opacity</string>
@@ -105,6 +121,7 @@
     <string name="settings_common">General</string>
     <string name="settings_background">Keyboard background</string>
     <string name="settings_keys">Keys</string>
+    <string name="settings_fonts">Fonts</string>
     <string name="settings_candidates">Candidates</string>
     <string name="settings_accent">Accents and icons</string>
     <string name="settings_corners">Corners</string>
@@ -126,7 +143,7 @@
     <string name="settings_theme_export">Export settings to clipboard</string>
     <string name="settings_theme_import_confirm">Import</string>
     <string name="settings_theme_import">Import settings</string>
-    <string name="settings_theme_summary">Import both appearances, key actions, swipe-down shortcuts and sounds</string>
+    <string name="settings_theme_summary">Import both appearances, key settings and swipe-down shortcuts. Import custom font files separately</string>
     <string name="settings_theme_input">Paste JSON here</string>
     <string name="settings_theme_copied">Settings copied to the clipboard</string>
     <string name="settings_theme_export_failed">Check the settings and icons for both appearances</string>
@@ -219,6 +236,7 @@
     <string name="settings_home_appearance">Keyboard appearance</string>
     <string name="settings_home_background_desc">Color, blur and frame</string>
     <string name="settings_home_keys_desc">Colors, corners, sounds and key actions</string>
+    <string name="settings_home_fonts_desc">Choose or import a font for keys and candidates</string>
     <string name="settings_home_words_desc">Accent, highlight and spacing</string>
     <string name="settings_home_toolbar_desc">Custom icon, size and colors</string>
     <string name="settings_home_more_desc">Launcher icon and appearance resets</string>

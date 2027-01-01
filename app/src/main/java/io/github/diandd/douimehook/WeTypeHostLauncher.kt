@@ -15,6 +15,7 @@ import android.view.WindowManager
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentDialog
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import io.github.diandd.douimehook.xposed.Log
@@ -22,12 +23,19 @@ import java.util.WeakHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-private val activeHostDialogs = WeakHashMap<Activity, ComponentDialog>()
+private class SettingsDialog(context: Context) : ComponentDialog(context, R.style.Theme_WeTypeHook_HostDialog) {
+    val previewSession = mutableIntStateOf(0)
+}
+
+private val activeHostDialogs = WeakHashMap<Activity, SettingsDialog>()
 private val moduleResourcesCache = HashMap<String, Resources>()
 
 object WeTypeHostLauncher {
     fun show(activity: Activity) {
-        activeHostDialogs[activity]?.takeIf { it.isShowing }?.let { return }
+        activeHostDialogs[activity]?.takeIf { it.isShowing }?.let {
+            it.previewSession.intValue++
+            return
+        }
 
         val moduleContext = runCatching {
             activity.createPackageContext(
@@ -43,10 +51,7 @@ object WeTypeHostLauncher {
             }
         }
 
-        val dialog = ComponentDialog(
-            ModuleHostContext(activity, moduleContext),
-            R.style.Theme_WeTypeHook_HostDialog
-        ).apply {
+        val dialog = SettingsDialog(ModuleHostContext(activity, moduleContext)).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             setCanceledOnTouchOutside(false)
             // Compose owns the list and dialog IME insets. Do not pan the entire host window.
@@ -67,7 +72,8 @@ object WeTypeHostLauncher {
             setContent {
                 WeTypeSettingsApp(
                     settingsContext = activity,
-                    window = dialog.window
+                    window = dialog.window,
+                    previewSession = dialog.previewSession.intValue
                 )
             }
         }

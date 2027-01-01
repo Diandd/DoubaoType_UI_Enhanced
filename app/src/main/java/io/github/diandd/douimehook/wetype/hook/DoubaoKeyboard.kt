@@ -13,6 +13,7 @@ import io.github.diandd.douimehook.wetype.graphics.SwipePainter
 import io.github.diandd.douimehook.wetype.graphics.PasteIndicator
 import io.github.diandd.douimehook.wetype.graphics.drawUndoHint
 import io.github.diandd.douimehook.wetype.graphics.SfSymbols
+import io.github.diandd.douimehook.wetype.graphics.KeyboardFonts
 import io.github.diandd.douimehook.wetype.graphics.WeTypeKeyCornerCanvas
 import io.github.diandd.douimehook.wetype.settings.*
 import io.github.diandd.douimehook.xposed.*
@@ -283,6 +284,7 @@ internal object DoubaoKeyboard {
                     else host.swipeLayout()
                 }.getOrNull()
             } else null
+            if (layout != null) state.swipePainter.useFont(textFace(view.context))
             if (layout != null && prefs.shortcuts.mode != SwipeHint.HIDDEN) {
                 drawSwipeHints(view, state, canvas, prefs.shortcuts, layout)
             } else state.paste.stop()
@@ -435,7 +437,7 @@ internal object DoubaoKeyboard {
                         else -> "符号"
                     }
                     val size = if (label == "123" && slot.width >= h * 1.12f) .40f else .355f
-                    SfSymbols.drawText(canvas, assets, label, box, h * size, color)
+                    SfSymbols.drawText(canvas, assets, label, box, h * size, color, typeface = keyFace(view))
                 }
             }
         }
@@ -665,7 +667,18 @@ internal object DoubaoKeyboard {
         }
     }
 
+    fun textFace(context: Context): Typeface? =
+        KeyboardFonts.resolve(context, WeTypeSettings.readProfilesXposed().keyFont)
+            ?: fonts?.let { SfSymbols.getTypeface(it) }
+
+    private fun keyFace(view: View) =
+        KeyboardFonts.resolve(view.context, WeTypeSettings.readProfilesXposed().keyFont)
+
     private fun font(p: MethodHookParam) {
+        keyFace(p.thisObject as View)?.let {
+            p[1] = it
+            return
+        }
         val assets = fonts ?: return
         val weight = (p[1] as? Typeface)?.weight ?: 400
         SfSymbols.getTypeface(assets, weight)?.let { p[1] = it }
@@ -691,11 +704,10 @@ internal object DoubaoKeyboard {
     private fun gradientLabel(p: MethodHookParam) {
         val text = p[0] as? String ?: return
         rememberCaption(p.thisObject as View, p[10] as Rect, text, p[4] as Int)
+        val useFont = doubaoAppearance(text) == WeTypeKeyAppearance.FontOnly
+        if (useFont) font(p)
         fitRailText(p, p[10] as Rect, text)
-        if (doubaoAppearance(text) == WeTypeKeyAppearance.FontOnly) {
-            font(p)
-            alignLabel(p, text, 10)
-        }
+        if (useFont) alignLabel(p, text, 10)
     }
 
     private fun fitRailText(p: MethodHookParam, rect: Rect, text: String) {
@@ -839,11 +851,12 @@ internal object DoubaoKeyboard {
         if (bounds.isEmpty) return
         val original = p[4] as Int
         rememberCaption(view, bounds, text, original)
+        val appearance = doubaoAppearance(text)
+        if (appearance == WeTypeKeyAppearance.FontOnly) font(p)
         fitRailText(p, bounds, text)
         if (palette.role(original) == FillRole.BRAND) p[4] = tint(view, "theme_color")
-        val appearance = doubaoAppearance(text) ?: return
+        if (appearance == null) return
         if (appearance == WeTypeKeyAppearance.FontOnly) {
-            font(p)
             alignLabel(p, text, 8)
             return
         }
@@ -874,7 +887,8 @@ internal object DoubaoKeyboard {
             }
             is WeTypeKeyAppearance.Text -> {
                 rect.inset(rect.width() * .10f, 0f)
-                SfSymbols.drawText(canvas, assets, appearance.value, rect, rowHeight * .355f, color)
+                SfSymbols.drawText(canvas, assets, appearance.value, rect, rowHeight * .355f, color,
+                    typeface = keyFace(view))
             }
             WeTypeKeyAppearance.Empty -> true
             WeTypeKeyAppearance.FontOnly -> false

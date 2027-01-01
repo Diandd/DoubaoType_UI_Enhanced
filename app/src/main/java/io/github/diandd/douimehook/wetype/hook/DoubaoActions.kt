@@ -229,7 +229,7 @@ internal class ShortcutTouch {
             val original = key ?: slot?.original ?: return false
             val command = when {
                 slot != null -> slot.action
-                isTrailingAction(original, view.width, view.height) && actions.disabledSend(original) -> KeyCommand.DISABLED
+                faces.isSendKey(original, view.width, view.height) && actions.disabledSend(original) -> KeyCommand.DISABLED
                 else -> return false
             }
             if (command == KeyCommand.COMBINED || command == KeyCommand.NATIVE) return false

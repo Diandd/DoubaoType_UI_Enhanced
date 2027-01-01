@@ -167,6 +167,13 @@ internal fun isTrailingAction(key: DoubaoKeyFaces.Face, width: Int, height: Int)
     key.right > width * .85f && key.bottom > height * .86f && key.width > width * .095f &&
         key.caption != KeyCaption.DELETE && key.cy > height * .60f
 
+// With separate comma and period keys, the language switch also reaches
+// the send region. Only decide after the host has drawn the complete row.
+internal fun DoubaoKeyFaces.isSendKey(key: DoubaoKeyFaces.Face, width: Int, height: Int) =
+    isTrailingAction(key, width, height) && visibleFaces.none {
+        it.visible && it.left >= key.right && key.cy >= it.top && key.cy < it.bottom
+    }
+
 internal fun suppressEmptySend(
     sendAction: Boolean, disabledArrow: Boolean, composing: Boolean, empty: Boolean
 ): Boolean = (sendAction || disabledArrow) && !composing && empty

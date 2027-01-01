@@ -16,6 +16,22 @@ internal data class PreviewKeySize(val heightDp: Int, val boardDp: Int) {
         private const val PREFS = "douime_preview_size"
         val fallback = PreviewKeySize(44, 360)
 
+        // Doubao's KeyboardInputMode is the selected layout. The active JNI
+        // keyboard can instead be a temporary number, symbol or emoji panel.
+        fun selectedLayout(context: Context): SwipeLayout {
+            val host = context.applicationContext ?: context
+            val file = File(host.applicationInfo.dataDir, "shared_prefs/${host.packageName}_preferences.xml")
+            val mode = runCatching { HostPreferencesFile(file).readHostInt("input_mode") }.getOrNull()
+            return layoutForMode(mode)
+        }
+
+        fun layoutForMode(mode: Int?): SwipeLayout = when (mode) {
+            null, 1 -> SwipeLayout.PINYIN9 // PY9 is Doubao's default
+            5 -> SwipeLayout.STROKE
+            6 -> SwipeLayout.WUBI
+            else -> SwipeLayout.LETTERS // PY26, English and double pinyin
+        }
+
         fun fromPixels(keyHeight: Int, boardWidth: Int, density: Float): PreviewKeySize? {
             if (!density.isFinite() || density <= 0f) return null
             val height = (keyHeight / density).roundToInt()

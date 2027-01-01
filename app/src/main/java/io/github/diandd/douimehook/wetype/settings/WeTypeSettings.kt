@@ -46,6 +46,10 @@ object WeTypeSettings {
     private const val KEY_UNDO_DELETES = "undo_deletes"
     private const val KEY_SWIPE_DELETE = "swipe_delete"
     private const val KEY_WIDE_NINE = "wide_nine_mode"
+    private const val KEY_FONT_MODE = "key_font_mode"
+    private const val KEY_FONT_ID = "key_font_id"
+    private const val KEY_FONT_LABEL = "key_font_label"
+    private const val KEY_FOLLOW_CANDIDATE_FONT = "candidate_follows_key_font"
     private const val KEY_DOWN_ENABLED = "letter_swipe_enabled"
     private const val KEY_DOWN_MODE = "letter_swipe_hint"
     private const val KEY_DOWN_HIGHLIGHT = "letter_swipe_highlight"
@@ -92,7 +96,8 @@ object WeTypeSettings {
     @Volatile
     private var cachedXposedProfiles: Profiles? = null
     @Volatile
-    private var hostContext: Context? = null
+    internal var hostContext: Context? = null
+        private set
     @Volatile
     private var hostDarkModeProvider: (() -> Boolean?)? = null
     private var hostFile: HostPreferencesFile? = null
@@ -128,7 +133,9 @@ object WeTypeSettings {
         val undoDeletes: Boolean = DEFAULT_UNDO_DELETES,
         val swipeDelete: Boolean = DEFAULT_SWIPE_DELETE,
         val shortcuts: SwipeShortcuts = SwipeShortcuts(),
-        val wideNine: WideNineMode = WideNineMode.DEFAULT
+        val wideNine: WideNineMode = WideNineMode.DEFAULT,
+        val keyFont: KeyFont = KeyFont(),
+        val candidateFollowsKeyFont: Boolean = true
     ) {
         // Stable map identities keep the resource-color cache valid across draw calls.
         private val resolvedLight by lazy { resolveProfile(light, dark, isDark = false) }
@@ -423,6 +430,10 @@ object WeTypeSettings {
         put(KEY_UNDO_DELETES, undoDeletes)
         put(KEY_SWIPE_DELETE, swipeDelete)
         put(KEY_WIDE_NINE, wideNine.name)
+        put(KEY_FONT_MODE, keyFont.mode.name)
+        put(KEY_FONT_ID, keyFont.fileId)
+        put(KEY_FONT_LABEL, keyFont.label)
+        put(KEY_FOLLOW_CANDIDATE_FONT, candidateFollowsKeyFont)
         put(KEY_DOWN_ENABLED, shortcuts.enabled)
         put(KEY_DOWN_MODE, shortcuts.mode.name)
         put(KEY_DOWN_HIGHLIGHT, shortcuts.highlight)
@@ -514,6 +525,14 @@ object WeTypeSettings {
             undoDeletes = getBoolean(KEY_UNDO_DELETES, DEFAULT_UNDO_DELETES),
             swipeDelete = getBoolean(KEY_SWIPE_DELETE, DEFAULT_SWIPE_DELETE),
             wideNine = WideNineMode.entries.find { it.name == this[KEY_WIDE_NINE] } ?: WideNineMode.DEFAULT,
+            candidateFollowsKeyFont = getBoolean(KEY_FOLLOW_CANDIDATE_FONT, true),
+            keyFont = if (KEY_FONT_MODE !in this) KeyFont() else runCatching {
+                KeyFont(
+                    KeyFontMode.valueOf(this@toProfiles[KEY_FONT_MODE] as String),
+                    (this@toProfiles[KEY_FONT_ID] as? String).orEmpty(),
+                    (this@toProfiles[KEY_FONT_LABEL] as? String).orEmpty()
+                )
+            }.getOrDefault(KeyFont()),
             shortcuts = if (KEY_DOWN_MODE !in this) SwipeShortcuts() else runCatching {
                 fun readKeys(layout: SwipeLayout): Map<Char, SwipeBinding> {
                     val prefix = swipePrefix(layout)

@@ -14,7 +14,7 @@ import java.io.StringWriter
 /** Only export appearance and keyboard options. Device state and editor contents stay local. */
 internal object ThemeJson {
     private const val FORMAT = "douime-theme"
-    private const val VERSION = 6
+    private const val VERSION = 8
     // Leave room for ClipData metadata and UTF-16 expansion in the clipboard transaction.
     const val MAX_CHARS = 256 * 1024
     class UnsupportedVersion : IllegalArgumentException()
@@ -49,6 +49,8 @@ internal object ThemeJson {
             }
             json.endObject()
             json.name("wideNine").value(profiles.wideNine.name)
+            json.name("keyFont").value(profiles.keyFont.exportValue())
+            json.name("candidateFollowsKeyFont").value(profiles.candidateFollowsKeyFont)
             json.name("swipeDownLayouts").beginObject()
             profiles.shortcuts.layouts.forEach { (layout, bindings) ->
                 json.name(layout.name).beginObject()
@@ -123,19 +125,22 @@ internal object ThemeJson {
                 require(top.keys == fields)
                 current
             }
-            2, 3, 4, 5, VERSION -> {
+            2, 3, 4, 5, 6, 7, VERSION -> {
                 require(top.keys == fields + "keyboard")
                 val settings = top["keyboard"] as Map<*, *>
                 val keys = setOf("appleKeySounds", "numberPadFirst", "numberBackLeft", "emojiKey", "undoDeletes")
                 val editKeys = keys + "swipeDelete"
                 val swipeKeys = editKeys + setOf("swipeDownEnabled", "swipeDownMode", "swipeDownKeys")
                 val accentKeys = swipeKeys + setOf("swipeDownHighlight", "swipeDownAccents")
+                val layoutKeys = accentKeys + setOf("swipeDownLayouts", "wideNine")
                 require(settings.keys == when (version) {
                     2 -> keys
                     3 -> editKeys
                     4 -> swipeKeys
                     5 -> accentKeys
-                    else -> accentKeys + setOf("swipeDownLayouts", "wideNine")
+                    6 -> layoutKeys
+                    7 -> layoutKeys + "keyFont"
+                    else -> layoutKeys + setOf("keyFont", "candidateFollowsKeyFont")
                 })
                 current.copy(
                     appleKeySounds = settings["appleKeySounds"] as Boolean,
@@ -145,6 +150,9 @@ internal object ThemeJson {
                     undoDeletes = settings["undoDeletes"] as Boolean,
                     swipeDelete = if (version == 2) current.swipeDelete else settings["swipeDelete"] as Boolean,
                     wideNine = if (version < 6) current.wideNine else WideNineMode.valueOf(settings["wideNine"] as String),
+                    keyFont = if (version < 7) current.keyFont else current.keyFont.importValue(settings["keyFont"] as String),
+                    candidateFollowsKeyFont = if (version < 8) current.candidateFollowsKeyFont
+                        else settings["candidateFollowsKeyFont"] as Boolean,
                     shortcuts = if (version < 4) current.shortcuts else SwipeShortcuts.decode(
                         settings["swipeDownEnabled"] as Boolean, settings["swipeDownMode"] as String,
                         settings["swipeDownKeys"] as Map<*, *>

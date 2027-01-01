@@ -71,6 +71,22 @@
     <string name="settings_apple_key_sounds">苹果风格按键音</string>
     <string name="settings_apple_key_sounds_desc">使用微信输入法音效，开关和音量跟随豆包</string>
     <string name="settings_key_corner_title">键盘按键圆角</string>
+    <string name="settings_font_title">按键字体</string>
+    <string name="settings_candidate_follow_font">候选词跟随按键字体</string>
+    <string name="settings_candidate_follow_font_desc">同时应用于拼音和展开的候选词</string>
+    <string name="settings_preview_layout">切换键盘预览</string>
+    <string name="settings_preview_follow">跟随豆包</string>
+    <string-array name="settings_font_modes">
+        <item>SF Pro（默认）</item>
+        <item>系统字体</item>
+        <item>自定义字体</item>
+    </string-array>
+    <string name="settings_font_import">导入字体</string>
+    <string name="settings_font_replace">更换字体</string>
+    <string name="settings_font_loading">正在导入字体…</string>
+    <string name="settings_font_formats">支持 TTF、OTF、TTC，最大 32 MB</string>
+    <string name="settings_font_missing">本机缺少该字体，重新导入前使用 SF Pro</string>
+    <string name="settings_font_error">导入失败，请选择 32 MB 以内的有效字体文件</string>
     <string name="settings_alpha_title">背景不透明度</string>
     <string name="settings_key_opacity_title">按键不透明度</string>
     <string name="settings_toolbar_icon_bg_opacity_title">自定义 SVG 背景不透明度</string>
@@ -105,6 +121,7 @@
     <string name="settings_common">通用</string>
     <string name="settings_background">键盘背景</string>
     <string name="settings_keys">按键</string>
+    <string name="settings_fonts">字体</string>
     <string name="settings_candidates">候选词</string>
     <string name="settings_accent">强调色与图标</string>
     <string name="settings_corners">圆角</string>
@@ -126,7 +143,7 @@
     <string name="settings_theme_export">导出配置到剪辑板</string>
     <string name="settings_theme_import_confirm">导入</string>
     <string name="settings_theme_import">导入配置</string>
-    <string name="settings_theme_summary">导入深浅色外观、按键功能、下滑快捷键和按键音</string>
+    <string name="settings_theme_summary">导入深浅色外观、按键设置和下滑快捷键，自定义字体文件需单独导入</string>
     <string name="settings_theme_input">在这里粘贴 JSON</string>
     <string name="settings_theme_copied">配置已复制到剪贴板</string>
     <string name="settings_theme_export_failed">导出失败，请检查两套外观的参数和图标</string>
@@ -219,6 +236,7 @@
     <string name="settings_home_appearance">键盘外观</string>
     <string name="settings_home_background_desc">背景颜色、模糊与外框</string>
     <string name="settings_home_keys_desc">配色、圆角、音效与按键功能</string>
+    <string name="settings_home_fonts_desc">字体选择、导入与候选词跟随</string>
     <string name="settings_home_words_desc">强调色、首选词背景与间距</string>
     <string name="settings_home_toolbar_desc">自定义图标、大小与配色</string>
     <string name="settings_home_more_desc">桌面图标与外观重置</string>

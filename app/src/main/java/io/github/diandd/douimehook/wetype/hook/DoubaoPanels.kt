@@ -32,6 +32,11 @@ internal object DoubaoPanels {
     private const val TOOLS = "com.bytedance.common_biz.tool_box."
     private const val TOOLBAR = INPUT + "toolbar.container.ImeToolBarContainer"
     private const val CLIPBOARD = INPUT + "toolbar.clipboard.ToolbarClipboardLayoutImpl"
+    private const val CLIPBOARD_PAGE = INPUT + "clipboardcommonphrase.ClipboardCommonPhraseContainer"
+    private val segmentationPages = setOf(
+        INPUT + "word_segmentation.WordSegmentationLayout",
+        INPUT + "word_segmentation.WordSegmentationLayoutNew"
+    )
     private const val HINTS = INPUT + "toolbar.hints.ToolBarHintsLayoutImpl"
     private const val SPEECH = "com.bytedance.android.input.speech.view."
     private const val WRITER = INPUT + "aiwrite.AiPanelView"
@@ -47,12 +52,11 @@ internal object DoubaoPanels {
     private val pages = setOf(
         TOOLS + "ToolboxKeyboardView", MORE,
         EMOJI, INPUT + "gif.list_layout.ImeEmoticonsLayout",
-        INPUT + "clipboardcommonphrase.ClipboardCommonPhraseContainer",
+        CLIPBOARD_PAGE,
         INPUT + "ClipboardHistory.ClipboardHistoryView", INPUT + "commonphrase.CommonPhraseView",
-        INPUT + "custom_symbol.KeyboardCustomSymbolLayout", INPUT + "word_segmentation.WordSegmentationLayout",
+        INPUT + "custom_symbol.KeyboardCustomSymbolLayout",
         INPUT + "WizardSelectChineseBoard", INPUT + "aichat.AiChatMenuView",
         WRITER, INPUT + "superassociation.SuperAssociationView", TRANSLATION,
-        INPUT + "word_segmentation.WordSegmentationLayoutNew",
         INPUT + "toolbar.clipboard.CrossDeviceClipboardPreviewView",
         INPUT + "toolbar.smartorganize.SmartOrganizeRichTextWarningView",
         INPUT + "ClipboardHistory.ClipboardHistoryClearView",
@@ -60,7 +64,7 @@ internal object DoubaoPanels {
         INPUT + "ImeKeyboardTitleBar", LOOKUP, INPUT + "handwriting.HandWritingBoardView",
         INPUT + "KeyboardTipView", TIP, CANDIDATE_TIP, STRETCH, SPLIT,
         SPEECH + "AsrEditorLayoutView", SPEECH + "AsrLongPressView", SPEECH + "AsrWaveView"
-    )
+    ) + segmentationPages
     // Match stable, non-interactive backgrounds. Never change a selector or
     // the contents of an EditText, a list item or a permission prompt.
     private val cardNames = listOf(
@@ -411,6 +415,7 @@ internal object DoubaoPanels {
             val floating = DoubaoViews.isFloating(root)
             val radius = if (floating) DoubaoViews.floatingRadius(root, style.windowRadius) else style.windowRadius
             for (page in active) {
+                if (page.javaClass.name == CLIPBOARD_PAGE) maskClipboardHistory(page, masked)
                 if (page.javaClass.name == TOOLS + "ToolboxKeyboardView") DoubaoMenu.update(page)
                 if (isEditor(page)) watch.skins.apply(DoubaoViews.find(page, "viewPager"), style)
                 when {
@@ -500,6 +505,22 @@ internal object DoubaoPanels {
             view.alpha = 0f
         }
         for (view in watch.outlines.keys.toList()) if (view !in active) restoreOutline(view, watch)
+    }
+
+    // Long-press mounts the segmentation screen *inside* the clipboard page.
+    // Keep its title and list from bleeding through the translucent overlay.
+    // The normal covered-view pass restores their alpha on back or detach.
+    private fun maskClipboardHistory(page: ViewGroup, masked: MutableSet<View>) {
+        for (i in page.childCount - 1 downTo 1) {
+            val overlay = page.getChildAt(i)
+            if (!overlay.isShown || overlay.javaClass.name !in segmentationPages) continue
+            val bounds = rect(overlay, page)
+            for (j in 0 until i) {
+                val below = page.getChildAt(j)
+                if (below.isShown && bounds.contains(rect(below, page))) masked.add(below)
+            }
+            return
+        }
     }
 
     private fun strip(view: View, watch: Watch) {

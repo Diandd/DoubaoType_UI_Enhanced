@@ -104,13 +104,14 @@ internal object KeyboardSample {
     val keys = layout(composing = true)
     val idleKeys = layout(composing = false)
 
-    fun forPreview(toolbar: Boolean, emojiKey: Boolean): List<Key> = when {
+    fun forPreview(toolbar: Boolean, emojiKey: Boolean, type: SwipeLayout = SwipeLayout.LETTERS): List<Key> = when {
+        type == SwipeLayout.WUBI -> layout(composing = !toolbar, emoji = emojiKey, wubi = true)
         emojiKey -> layout(composing = !toolbar, emoji = true)
         toolbar -> idleKeys
         else -> keys
     }
 
-    private fun layout(composing: Boolean, emoji: Boolean = false) = buildList {
+    private fun layout(composing: Boolean, emoji: Boolean = false, wubi: Boolean = false) = buildList {
         fun row(letters: String, hints: String, y: Int) {
             val start = (WIDTH - (letters.length * 35f - 5f)) / 2f
             letters.forEachIndexed { i, letter ->
@@ -120,7 +121,7 @@ internal object KeyboardSample {
         row("QWERTYUIOP", "1234567890", 0)
         row("ASDFGHJKL", "-/:;()~“”", 1)
         val third = BAR + STEP * 2
-        add(Key(if (composing) "分词" else "shift", 7.5f, third, ACTION))
+        add(Key(if (wubi) "拼音" else if (composing) "分词" else "shift", 7.5f, third, ACTION))
         row("ZXCVBNM", "@·#`?!…", 2)
         add(Key("delete.left", WIDTH - 7.5f - ACTION, third, ACTION))
         val last = BAR + STEP * 3

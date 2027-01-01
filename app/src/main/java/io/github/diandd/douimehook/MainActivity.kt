@@ -56,6 +56,7 @@ import io.github.diandd.douimehook.ui.LayoutIcon
 import io.github.diandd.douimehook.ui.ShortcutIcon
 import io.github.diandd.douimehook.wetype.settings.SwipeAccent
 import io.github.diandd.douimehook.wetype.settings.SwipeAction
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Switch
@@ -63,8 +64,12 @@ import io.github.diandd.douimehook.ui.SwipeSample
 import io.github.diandd.douimehook.wetype.settings.SwipeHint
 import io.github.diandd.douimehook.wetype.settings.SwipeLayout
 import io.github.diandd.douimehook.wetype.settings.WideNineMode
+import io.github.diandd.douimehook.wetype.settings.KeyFont
+import io.github.diandd.douimehook.wetype.settings.KeyFontMode
+import io.github.diandd.douimehook.wetype.graphics.KeyboardFonts
 import androidx.compose.ui.res.stringArrayResource
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.popup.WindowDropdownPopup
 import io.github.diandd.douimehook.ui.NumberPadOrder
 import io.github.diandd.douimehook.ui.PreviewStyle
 import io.github.diandd.douimehook.wetype.settings.ICON_COLOR_GROUP_ID
@@ -102,6 +107,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -132,6 +138,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -179,6 +186,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ArrowRight
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Keyboard
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -200,6 +208,7 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -468,7 +477,7 @@ private fun ActivationEntryScreen(
 }
 
 @Composable
-internal fun WeTypeSettingsApp(settingsContext: Context, window: Window? = null) {
+internal fun WeTypeSettingsApp(settingsContext: Context, window: Window? = null, previewSession: Int = 0) {
     val darkMode = isSystemInDarkTheme()
     MiuixTheme(colors = if (darkMode) darkColorScheme() else lightColorScheme()) {
         SyncSystemBars(darkMode, window)
@@ -485,7 +494,7 @@ internal fun WeTypeSettingsApp(settingsContext: Context, window: Window? = null)
                     if (!glass || drawContext.canvas.nativeCanvas.isHardwareAccelerated) drawContent()
                 }
             ) { _ ->
-                WeTypeSettingsScreen(settingsContext, page)
+                WeTypeSettingsScreen(settingsContext, page, previewSession)
             }
         }
     }
@@ -697,7 +706,7 @@ private fun clipboardToast(context: Context, message: String, fill: Int, ink: In
 }
 
 @Composable
-private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBackdrop?) {
+private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBackdrop?, previewSession: Int) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val preferencesContext = remember(settingsContext) { settingsContext }
@@ -773,20 +782,42 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
     var appleKeySounds by rememberSaveable { mutableStateOf(profiles.appleKeySounds) }
     var numberPadFirst by rememberSaveable { mutableStateOf(profiles.numberPadFirst) }
     var wideNine by rememberSaveable { mutableStateOf(profiles.wideNine) }
+    var keyFont by rememberSaveable { mutableStateOf(profiles.keyFont) }
+    var candidateFollowsKeyFont by rememberSaveable { mutableStateOf(profiles.candidateFollowsKeyFont) }
     var numberBackLeft by rememberSaveable { mutableStateOf(profiles.numberBackLeft) }
     var emojiKey by rememberSaveable { mutableStateOf(profiles.emojiKey) }
     var undoDeletes by rememberSaveable { mutableStateOf(profiles.undoDeletes) }
     var swipeDelete by rememberSaveable { mutableStateOf(profiles.swipeDelete) }
     var shortcuts by rememberSaveable { mutableStateOf(profiles.shortcuts) }
-    var swipeLayout by rememberSaveable { mutableStateOf(SwipeLayout.LETTERS) }
-    var shortcutKey by rememberSaveable { mutableStateOf<Char?>(null) }
+    // An explicit settings launch starts a fresh preview, even when Doubao reuses
+    // the dialog. Navigation, dropdowns and document pickers stay in this session.
+    var hostLayout by remember(preferencesContext, previewSession) {
+        mutableStateOf(PreviewKeySize.selectedLayout(preferencesContext))
+    }
+    var previewOverride by remember(previewSession, hostLayout) { mutableStateOf<SwipeLayout?>(null) }
+    var shortcutKey by rememberSaveable(previewSession) { mutableStateOf<Char?>(null) }
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focused, shortcutKey == null, preferencesContext, previewSession) {
+        if (focused && shortcutKey == null) {
+            hostLayout = withContext(Dispatchers.IO) { PreviewKeySize.selectedLayout(preferencesContext) }
+        }
+    }
+    val swipeLayout = previewOverride ?: hostLayout
+    val layoutNames = stringArrayResource(R.array.settings_shortcut_layouts)
+    fun layoutItems(selected: SwipeLayout?) = SwipeLayout.entries.map { layout ->
+        DropdownItem(
+            text = layoutNames[layout.ordinal], selected = selected == layout,
+            icon = { modifier -> LayoutIcon(layout, modifier) },
+            onClick = { previewOverride = layout }
+        )
+    }
     var previewSymbols by rememberSaveable { mutableStateOf(true) }
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val keySize = remember(preferencesContext, configuration.orientation, configuration.screenWidthDp) {
         PreviewKeySize.read(preferencesContext) ?: PreviewKeySize.fallback
     }
     var previewHeight by remember(keySize) { mutableFloatStateOf(keySize.heightDp.toFloat()) }
-    val swipeSample = SwipeSample(shortcuts, previewSymbols, keySize.units(previewHeight), swipeLayout, numberBackLeft) {
+    val swipeSample = SwipeSample(shortcuts, previewSymbols, keySize.units(previewHeight), swipeLayout) {
         shortcutKey = it
     }
     val colorSample = swipeSample.copy(config = shortcuts.copy(mode = SwipeHint.LINE), colors = true)
@@ -852,6 +883,8 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
         numberPadFirst = numberPadFirst,
         numberBackLeft = numberBackLeft,
         wideNine = wideNine,
+        keyFont = keyFont,
+        candidateFollowsKeyFont = candidateFollowsKeyFont,
         emojiKey = emojiKey,
         undoDeletes = undoDeletes,
         swipeDelete = swipeDelete,
@@ -873,6 +906,8 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
             numberPadFirst = next.numberPadFirst
             numberBackLeft = next.numberBackLeft
             wideNine = next.wideNine
+            keyFont = next.keyFont
+            candidateFollowsKeyFont = next.candidateFollowsKeyFont
             emojiKey = next.emojiKey
             undoDeletes = next.undoDeletes
             swipeDelete = next.swipeDelete
@@ -940,7 +975,11 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
     val palette = if (currentModeIsDark) R.string.settings_palette_dark else R.string.settings_palette_light
     val keyId = keyColorGroup(currentModeIsDark).id
     val style = PreviewStyle(
+        keyFace = remember(preferencesContext, keyFont) { KeyboardFonts.resolve(preferencesContext, keyFont) },
+        candidateFollowsKeyFont = candidateFollowsKeyFont,
         dark = currentModeIsDark,
+        layout = swipeLayout,
+        backLeft = numberBackLeft,
         keys = effectiveColor(keyId),
         keyHeight = keySize.units(),
         keyCorner = draft.keyCornerRadius,
@@ -1044,6 +1083,9 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                             CategoryDivider()
                             CategoryLink(EditorSection.KEYS, R.string.settings_home_keys_desc,
                                 R.drawable.ic_category_keys, ComposeColor(0xff9b73ed), ::select)
+                            CategoryDivider()
+                            CategoryLink(EditorSection.FONTS, R.string.settings_home_fonts_desc,
+                                R.drawable.ic_category_fonts, ComposeColor(0xffef718b), ::select)
                             CategoryDivider()
                             CategoryLink(EditorSection.CANDIDATES, R.string.settings_home_words_desc,
                                 R.drawable.ic_category_words, ComposeColor(0xff31b488), ::select)
@@ -1235,7 +1277,7 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                                 checked = numberBackLeft,
                                 onCheckedChange = { numberBackLeft = it }
                             )
-                            NumberPadOrder(numberBackLeft, systemDarkMode)
+                            NumberPadOrder(numberBackLeft, systemDarkMode, style.keyFace)
                             HorizontalDivider()
                             SwitchPreference(
                                 title = stringResource(R.string.settings_emoji_key),
@@ -1256,6 +1298,22 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                                 summary = stringResource(R.string.settings_swipe_delete_desc),
                                 checked = swipeDelete,
                                 onCheckedChange = { swipeDelete = it }
+                            )
+                        }
+                    }
+                }
+                EditorSection.FONTS -> {
+                    item(key = "fonts") {
+                        SettingsCard(R.string.settings_shared) {
+                            KeyFontPreference(preferencesContext, keyFont, style.keyFace != null, history) {
+                                keyFont = it
+                            }
+                            HorizontalDivider()
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_candidate_follow_font),
+                                summary = stringResource(R.string.settings_candidate_follow_font_desc),
+                                checked = candidateFollowsKeyFont,
+                                onCheckedChange = { candidateFollowsKeyFont = it }
                             )
                         }
                     }
@@ -1394,13 +1452,8 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                                 onCheckedChange = { shortcuts = shortcuts.copy(enabled = it) }
                             )
                             HorizontalDivider()
-                            val layouts = stringArrayResource(R.array.settings_shortcut_layouts)
                             WindowDropdownPreference(
-                                entry = DropdownEntry(SwipeLayout.entries.map { layout ->
-                                    DropdownItem(text = layouts[layout.ordinal], selected = swipeLayout == layout,
-                                        icon = { modifier -> LayoutIcon(layout, modifier) },
-                                        onClick = { swipeLayout = layout })
-                                }),
+                                entry = DropdownEntry(layoutItems(swipeLayout)),
                                 title = stringResource(R.string.settings_shortcut_layout),
                                 summary = stringResource(R.string.settings_shortcut_layout_desc)
                             )
@@ -1410,7 +1463,7 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                                 entry = DropdownEntry(SwipeHint.entries.map { mode ->
                                     DropdownItem(
                                         text = modes[mode.ordinal], selected = shortcuts.mode == mode,
-                                        icon = { modifier -> SwipeHintKey(mode, swipeSample, modifier) },
+                                        icon = { modifier -> SwipeHintKey(mode, swipeSample, style.keyFace, modifier) },
                                         onClick = { shortcuts = shortcuts.copy(mode = mode) }
                                     )
                                 }),
@@ -1555,14 +1608,28 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                         backdrop = body,
                         progressiveBlur = body != null,
                         navigationIcon = {
-                            if (page != EditorSection.HOME) {
-                                GlassIconButton(onClick = ::back) {
-                                    Icon(
-                                        imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
-                                        contentDescription = stringResource(R.string.settings_home_back),
-                                        modifier = Modifier.size(22.dp)
-                                    )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (page != EditorSection.HOME) {
+                                    GlassIconButton(onClick = ::back) {
+                                        Icon(
+                                            imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
+                                            contentDescription = stringResource(R.string.settings_home_back),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                 }
+                                val follow = DropdownItem(
+                                    text = stringResource(R.string.settings_preview_follow) + " · " + layoutNames[hostLayout.ordinal],
+                                    selected = previewOverride == null,
+                                    onClick = { previewOverride = null }
+                                )
+                                PreviewLayoutMenu(
+                                    entry = DropdownEntry(listOf(follow) + layoutItems(previewOverride)),
+                                    previewSession = previewSession
+                                )
                             }
                         },
                         actions = {
@@ -1637,10 +1704,32 @@ private fun ShortcutPreference(title: String, text: String, onClick: () -> Unit)
     }
 }
 
+@Composable
+private fun PreviewLayoutMenu(entry: DropdownEntry, previewSession: Int) {
+    var expanded by remember(previewSession) { mutableStateOf(false) }
+    Box {
+        GlassIconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = MiuixIcons.Symbol.Keyboard.toImageVector(),
+                contentDescription = stringResource(R.string.settings_preview_layout),
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        WindowDropdownPopup(
+            entry = entry,
+            show = expanded,
+            onDismiss = { expanded = false },
+            maxHeight = null,
+            dropdownColors = DropdownDefaults.dropdownColors()
+        )
+    }
+}
+
 private enum class EditorSection(val title: Int) {
     HOME(R.string.settings_title),
     BACKGROUND(R.string.settings_wall),
     KEYS(R.string.settings_keys),
+    FONTS(R.string.settings_fonts),
     CANDIDATES(R.string.settings_words),
     TOOLBAR(R.string.settings_toolbar),
     SHORTCUTS(R.string.settings_shortcuts),
@@ -2118,6 +2207,93 @@ private class HyperMaterialPreviewLayout(context: Context, overrides: GlassMater
 }
 
 
+// The embedded settings dialog can have no ActivityResultRegistryOwner.
+// In that case launch from the host activity and consume its result once.
+@Composable
+private fun rememberDocumentPicker(types: Array<String>, onPicked: (Uri) -> Unit): (() -> Unit)? {
+    val context = LocalContext.current
+    val picked by rememberUpdatedState(onPicked)
+    val launcher = LocalActivityResultRegistryOwner.current?.let {
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(picked) }
+    }
+    val activity = remember(context) { context.findHostActivity() }
+    var pending by remember { mutableStateOf<Int?>(null) }
+    DisposableEffect(activity) {
+        onDispose { pending?.let(HostActivityResultBridge::unregister) }
+    }
+    if (launcher == null && activity == null) return null
+    return {
+        runCatching {
+            if (launcher != null) {
+                launcher.launch(types)
+            } else if (pending == null && activity != null) {
+                val code = HostActivityResultBridge.register { result, uri ->
+                    pending = null
+                    if (result == Activity.RESULT_OK && uri != null) picked(uri)
+                }
+                pending = code
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                activity.startActivityForResult(intent, code)
+            }
+        }.onFailure { error ->
+            pending?.let(HostActivityResultBridge::unregister)
+            pending = null
+            Toast.makeText(context, error.message ?: error.javaClass.simpleName, Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+@Composable
+private fun KeyFontPreference(
+    host: Context, value: KeyFont, loaded: Boolean, history: ProfileHistory, onChange: (KeyFont) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var importing by remember { mutableStateOf(false) }
+    val picker = rememberDocumentPicker(arrayOf("*/*")) { uri ->
+        val keep = history.fontIds() + value.fileId
+        importing = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { KeyboardFonts.importFile(host, uri, keep) }
+            }
+            importing = false
+            result.onSuccess(onChange).onFailure {
+                Toast.makeText(context, R.string.settings_font_error, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val choices = stringArrayResource(R.array.settings_font_modes)
+    val missing = value.mode == KeyFontMode.CUSTOM && !loaded
+    WindowDropdownPreference(
+        title = stringResource(R.string.settings_font_title),
+        entry = DropdownEntry(KeyFontMode.entries.map { mode ->
+            DropdownItem(text = choices[mode.ordinal], selected = value.mode == mode, onClick = {
+                if (!importing) {
+                    if (mode == KeyFontMode.CUSTOM && (value.fileId.isEmpty() || missing)) picker?.invoke()
+                    else onChange(value.copy(mode = mode))
+                }
+            })
+        }),
+        summary = if (missing) stringResource(R.string.settings_font_missing) else null
+    )
+    if (picker != null) {
+        HorizontalDivider()
+        ArrowPreference(
+            title = stringResource(when {
+                importing -> R.string.settings_font_loading
+                value.fileId.isEmpty() || missing -> R.string.settings_font_import
+                else -> R.string.settings_font_replace
+            }),
+            summary = value.label.ifBlank { stringResource(R.string.settings_font_formats) },
+            onClick = { if (!importing) picker() }
+        )
+    }
+}
+
 @Composable
 private fun IconShapePreferenceItem(
     value: String,
@@ -2126,10 +2302,6 @@ private fun IconShapePreferenceItem(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    // 设置界面也会以 ComponentDialog 形式渲染在宿主进程中，此时没有 ActivityResultRegistryOwner，
-    // 文件选择改由宿主 Activity 发起，结果经 HostActivityResultBridge 回传。
-    val registryOwner = LocalActivityResultRegistryOwner.current
-    val hostActivity = remember(context) { context.findHostActivity() }
     var incomplete by remember(value) { mutableStateOf<String?>(null) }
 
     fun updateIcon(text: String): Boolean {
@@ -2167,40 +2339,7 @@ private fun IconShapePreferenceItem(
         ).show()
     }
 
-    val svgPicker = registryOwner?.let {
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.OpenDocument()
-        ) { uri ->
-            applyPickedSvg(uri)
-        }
-    }
-    val hostSvgLauncher: (() -> Unit)? = if (svgPicker == null && hostActivity != null) {
-        {
-            val requestCode = HostActivityResultBridge.register { resultCode, uri ->
-                if (resultCode == Activity.RESULT_OK) applyPickedSvg(uri)
-            }
-            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "*/*"
-            }
-            runCatching { hostActivity.startActivityForResult(intent, requestCode) }
-                .onFailure { error ->
-                    HostActivityResultBridge.dispatch(requestCode, Activity.RESULT_CANCELED, null)
-                    Toast.makeText(
-                        context,
-                        error.message ?: error.javaClass.simpleName,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-        }
-    } else {
-        null
-    }
-    val launchSvgPicker: (() -> Unit)? = when {
-        svgPicker != null -> ({ svgPicker.launch(arrayOf("image/svg+xml", "image/*")) })
-        hostSvgLauncher != null -> hostSvgLauncher
-        else -> null
-    }
+    val launchSvgPicker = rememberDocumentPicker(arrayOf("image/svg+xml", "image/*"), ::applyPickedSvg)
 
     Column(
         modifier = Modifier

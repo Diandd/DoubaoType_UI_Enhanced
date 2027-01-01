@@ -14,8 +14,8 @@ android {
         minSdk = 31
         targetSdk = 37
         // The fourth version component tracks fixes to this port of the upstream release.
-        versionCode = 70
-        versionName = "1.31.0.1"
+        versionCode = 71
+        versionName = "1.31.0.2"
     }
 
     buildTypes {
