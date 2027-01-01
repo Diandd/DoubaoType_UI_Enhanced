@@ -118,6 +118,7 @@ internal object DoubaoViews {
     fun install() {
         val type = loadClassOrNull(ROOT)
         DoubaoFloatingLayout.install(type)
+        DoubaoWideNine.install(type)
         type?.declaredMethods?.forEach { m ->
             when (m.name) {
                 "onAttachedToWindow", "setInputViewImageBg", "onConfigurationChanged" -> m.hookAfter { p ->

@@ -50,6 +50,21 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.sp
 import io.github.diandd.douimehook.ui.KeyboardSample
 import io.github.diandd.douimehook.ui.KeyboardSampleView
+import io.github.diandd.douimehook.ui.ShortcutDialog
+import io.github.diandd.douimehook.ui.SwipeHintKey
+import io.github.diandd.douimehook.ui.LayoutIcon
+import io.github.diandd.douimehook.ui.ShortcutIcon
+import io.github.diandd.douimehook.wetype.settings.SwipeAccent
+import io.github.diandd.douimehook.wetype.settings.SwipeAction
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.Switch
+import io.github.diandd.douimehook.ui.SwipeSample
+import io.github.diandd.douimehook.wetype.settings.SwipeHint
+import io.github.diandd.douimehook.wetype.settings.SwipeLayout
+import io.github.diandd.douimehook.wetype.settings.WideNineMode
+import androidx.compose.ui.res.stringArrayResource
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import io.github.diandd.douimehook.ui.NumberPadOrder
 import io.github.diandd.douimehook.ui.PreviewStyle
 import io.github.diandd.douimehook.wetype.settings.ICON_COLOR_GROUP_ID
@@ -88,8 +103,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
@@ -99,6 +117,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -118,6 +137,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -137,7 +157,11 @@ import io.github.diandd.douimehook.wetype.settings.WeTypeAppearanceColorGroups
 import io.github.diandd.douimehook.wetype.settings.GlassMaterialOverrides
 import io.github.diandd.douimehook.wetype.settings.GlassSliderParameter
 import io.github.diandd.douimehook.wetype.settings.GlassOverrideField
+import io.github.diandd.douimehook.wetype.settings.ProfileAutoSave
+import io.github.diandd.douimehook.wetype.settings.ProfileHistory
+import io.github.diandd.douimehook.wetype.settings.PreviewKeySize
 import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
+import io.github.diandd.douimehook.wetype.settings.ThemeJson
 import io.github.diandd.douimehook.wetype.settings.ThemeTransfer
 import io.github.diandd.douimehook.wetype.settings.CANDIDATE_COLOR_GROUP_ID
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -156,7 +180,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ArrowRight
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Info
-import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -175,7 +198,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 const val EXTRA_OPEN_WETYPE_EMBEDDED_SETTINGS = "$MODULE_PACKAGE_NAME.extra.OPEN_WETYPE_EMBEDDED_SETTINGS"
@@ -450,7 +476,15 @@ internal fun WeTypeSettingsApp(settingsContext: Context, window: Window? = null)
         val page = if (glass) rememberLayerBackdrop() else null
         CompositionLocalProvider(LocalSquircleEnabled provides glass) {
             // Render dialogs outside the page they sample.
-            Scaffold(containerColor = ComposeColor.Transparent) { _ ->
+            Scaffold(
+                containerColor = ComposeColor.Transparent,
+                // Android may request a software frame from a stopped dialog
+                // during a night-mode change, after its renderer was released.
+                // Miuix checks the OS version only. Its glass fill requires a GPU.
+                modifier = Modifier.drawWithContent {
+                    if (!glass || drawContext.canvas.nativeCanvas.isHardwareAccelerated) drawContent()
+                }
+            ) { _ ->
                 WeTypeSettingsScreen(settingsContext, page)
             }
         }
@@ -474,6 +508,7 @@ private fun SyncSystemBars(darkMode: Boolean, hostWindow: Window? = null) {
 }
 
 private val sharedGlassFields = GlassOverrideField.entries.filter { it != GlassOverrideField.BLUR_RADII }
+private val LocalSliderEdit = staticCompositionLocalOf<(Any) -> Unit> { {} }
 
 private class AppearanceDraft(snapshot: WeTypeSettings.Snapshot) {
     var backgroundColor by mutableIntStateOf(snapshot.backgroundColor)
@@ -551,14 +586,6 @@ private class AppearanceDraft(snapshot: WeTypeSettings.Snapshot) {
         edgeHighlightIntensity = defaults.edgeHighlightIntensity
         hyperMaterialEnabled = defaults.hyperMaterialEnabled
         sharedGlassFields.forEach { glassInput[it.ordinal] = defaults.glassOverrides.text(it) }
-    }
-
-    fun validationError(): Int? {
-        if (candidateBackgroundLeftMarginDp !in 0..64 ||
-            candidatePinyinLeftMarginDp !in 0..64
-        ) return R.string.settings_invalid_margin
-        if (parsedGlassOverrides() == null) return R.string.settings_glass_invalid
-        return null
     }
 
     fun toSnapshot() = WeTypeSettings.Snapshot(
@@ -734,8 +761,8 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
     }
 
     // All categories edit the same drafts. Only the home screen can close the host dialog.
-    fun returnHome() = select(EditorSection.HOME)
-    BackHandler(enabled = section != EditorSection.HOME, onBack = ::returnHome)
+    fun back() = select(if (section == EditorSection.SWIPE_COLORS) EditorSection.SHORTCUTS else EditorSection.HOME)
+    BackHandler(enabled = section != EditorSection.HOME, onBack = ::back)
 
     // Keep the on-disk profile format compatible with older versions.
     fun shared(change: AppearanceDraft.() -> Unit) {
@@ -745,10 +772,24 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
 
     var appleKeySounds by rememberSaveable { mutableStateOf(profiles.appleKeySounds) }
     var numberPadFirst by rememberSaveable { mutableStateOf(profiles.numberPadFirst) }
+    var wideNine by rememberSaveable { mutableStateOf(profiles.wideNine) }
     var numberBackLeft by rememberSaveable { mutableStateOf(profiles.numberBackLeft) }
     var emojiKey by rememberSaveable { mutableStateOf(profiles.emojiKey) }
     var undoDeletes by rememberSaveable { mutableStateOf(profiles.undoDeletes) }
     var swipeDelete by rememberSaveable { mutableStateOf(profiles.swipeDelete) }
+    var shortcuts by rememberSaveable { mutableStateOf(profiles.shortcuts) }
+    var swipeLayout by rememberSaveable { mutableStateOf(SwipeLayout.LETTERS) }
+    var shortcutKey by rememberSaveable { mutableStateOf<Char?>(null) }
+    var previewSymbols by rememberSaveable { mutableStateOf(true) }
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val keySize = remember(preferencesContext, configuration.orientation, configuration.screenWidthDp) {
+        PreviewKeySize.read(preferencesContext) ?: PreviewKeySize.fallback
+    }
+    var previewHeight by remember(keySize) { mutableFloatStateOf(keySize.heightDp.toFloat()) }
+    val swipeSample = SwipeSample(shortcuts, previewSymbols, keySize.units(previewHeight), swipeLayout, numberBackLeft) {
+        shortcutKey = it
+    }
+    val colorSample = swipeSample.copy(config = shortcuts.copy(mode = SwipeHint.LINE), colors = true)
     val colorOsMaterialSupported = remember { WeTypeColorOsMaterial.isSupported }
     val glassSupported = remember { WeTypeHyperMaterial.areGlassOverridesAvailable() }
     val parsedGlassOverrides = draft.parsedGlassOverrides()
@@ -810,9 +851,11 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
         appleKeySounds = appleKeySounds,
         numberPadFirst = numberPadFirst,
         numberBackLeft = numberBackLeft,
+        wideNine = wideNine,
         emojiKey = emojiKey,
         undoDeletes = undoDeletes,
-        swipeDelete = swipeDelete
+        swipeDelete = swipeDelete,
+        shortcuts = shortcuts
     )
 
     fun currentProfiles() = keyboardDraft().copy(
@@ -820,32 +863,58 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
         dark = darkDraft.toSnapshot()
     )
 
-    fun saveSettings(): Boolean {
-        for ((isDark, profileDraft) in listOf(false to lightDraft, true to darkDraft)) {
-            val error = profileDraft.validationError()
-            if (error != null) {
-                val mode = resources.getString(if (isDark) R.string.settings_dark_mode else R.string.settings_light_mode)
-                Toast.makeText(
-                    context,
-                    resources.getString(R.string.settings_profile_invalid, mode, resources.getString(error)),
-                    Toast.LENGTH_LONG
-                ).show()
-                currentModeIsDark = isDark
-                select(if (error == R.string.settings_invalid_margin) EditorSection.CANDIDATES else EditorSection.BACKGROUND)
-                return false
-            }
+    fun prepareProfiles(next: WeTypeSettings.Profiles): () -> Unit {
+        val light = AppearanceDraft(next.light)
+        val dark = AppearanceDraft(next.dark)
+        return {
+            lightDraft = light
+            darkDraft = dark
+            appleKeySounds = next.appleKeySounds
+            numberPadFirst = next.numberPadFirst
+            numberBackLeft = next.numberBackLeft
+            wideNine = next.wideNine
+            emojiKey = next.emojiKey
+            undoDeletes = next.undoDeletes
+            swipeDelete = next.swipeDelete
+            shortcuts = next.shortcuts
         }
-        return WeTypeSettings.save(
-            context = preferencesContext,
-            profiles = currentProfiles(),
-            onPersisted = { saved ->
-                Toast.makeText(
-                    context,
-                    if (saved) R.string.settings_saved else R.string.settings_save_failed,
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        )
+    }
+
+    val autoSave = remember(preferencesContext) {
+        ProfileAutoSave(currentProfiles()) { WeTypeSettings.save(preferencesContext, it) }
+    }
+    val history = remember(autoSave) { ProfileHistory(autoSave.pending) }
+    val recordSlider = remember(history) {
+        { gesture: Any -> history.record(currentProfiles(), gesture) }
+    }
+    fun undoChange() {
+        focus.clearFocus()
+        history.record(currentProfiles())
+        history.undo()?.let { prepareProfiles(it).invoke() }
+    }
+    fun saveFailed() {
+        Toast.makeText(context, R.string.settings_save_failed, Toast.LENGTH_SHORT).show()
+    }
+    LaunchedEffect(autoSave) {
+        // Only observe real settings. Preview mode, test height and dialog drafts stay local.
+        snapshotFlow { currentProfiles() }.collectLatest { next ->
+            // A previous disk write may have finished after a newer edit.
+            if (next != currentProfiles()) return@collectLatest
+            history.record(next)
+            val previous = autoSave.pending
+            if (next == previous) return@collectLatest
+            autoSave.pending = next
+            // Coalesce continuous edits without delaying keyboard switches or shortcuts.
+            if (next.light != previous.light || next.dark != previous.dark) delay(120)
+            if (!withContext(Dispatchers.IO) { autoSave.flush() }) saveFailed()
+        }
+    }
+    DisposableEffect(autoSave) {
+        onDispose {
+            // Dismissing the host dialog can cancel the collector before its next frame.
+            autoSave.pending = currentProfiles()
+            if (!autoSave.flush()) saveFailed()
+        }
     }
 
     fun resetNotice() {
@@ -873,6 +942,7 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
     val style = PreviewStyle(
         dark = currentModeIsDark,
         keys = effectiveColor(keyId),
+        keyHeight = keySize.units(),
         keyCorner = draft.keyCornerRadius,
         brand = effectiveColor("theme_color"),
         candidate = effectiveColor(CANDIDATE_COLOR_GROUP_ID),
@@ -914,7 +984,9 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
     }
 
     @Composable
-    fun EditorPreview(rows: Int, toolbar: Boolean = false, backdrop: LayerBackdrop? = null) {
+    fun EditorPreview(
+        rows: Int, toolbar: Boolean = false, backdrop: LayerBackdrop? = null, swipe: SwipeSample? = null
+    ) {
         Card(
             modifier = Modifier.widthIn(max = 436.dp).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
             insideMargin = PaddingValues(0.dp)
@@ -930,7 +1002,7 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                         cornerRadius = draft.cornerRadius,
                         edgeHighlightEnabled = draft.edgeHighlightEnabled,
                         edgeHighlightIntensity = draft.edgeHighlightIntensity,
-                        style = style, rows = rows, toolbar = toolbar, emojiKey = emojiKey,
+                        style = style, rows = rows, toolbar = toolbar, emojiKey = emojiKey, swipe = swipe,
                         onCandidates = { select(EditorSection.CANDIDATES) },
                         onKeys = { select(EditorSection.KEYS) }
                     )
@@ -941,7 +1013,7 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
     }
 
     @Composable
-    fun EditorList(page: EditorSection, modifier: Modifier, padding: PaddingValues) {
+    fun EditorList(page: EditorSection, modifier: Modifier, padding: PaddingValues, inlineSwipe: Boolean) {
         LazyColumn(
             state = listStates[page.ordinal],
             modifier = modifier,
@@ -982,6 +1054,9 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                     }
                     item(key = "home_more") {
                         SettingsCard(null) {
+                            CategoryLink(EditorSection.SHORTCUTS, R.string.settings_home_shortcuts_desc,
+                                R.drawable.ic_category_swipe, ComposeColor(0xff328ce9), ::select)
+                            CategoryDivider()
                             CategoryLink(EditorSection.MORE, R.string.settings_home_more_desc,
                                 R.drawable.ic_category_more, ComposeColor(0xff7e8aa6), ::select)
                         }
@@ -1137,6 +1212,16 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                     }
                     item(key = "keyboard_actions") {
                         SettingsCard(R.string.settings_keyboard_actions) {
+                            val choices = stringArrayResource(R.array.settings_wide_nine_modes)
+                            WindowDropdownPreference(
+                                entry = DropdownEntry(WideNineMode.entries.map { mode ->
+                                    DropdownItem(text = choices[mode.ordinal], selected = wideNine == mode,
+                                        onClick = { wideNine = mode })
+                                }),
+                                title = stringResource(R.string.settings_wide_nine),
+                                summary = stringResource(R.string.settings_wide_nine_desc)
+                            )
+                            HorizontalDivider()
                             SwitchPreference(
                                 title = stringResource(R.string.settings_number_pad_first),
                                 summary = stringResource(R.string.settings_number_pad_first_desc),
@@ -1235,6 +1320,147 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                         }
                     }
                 }
+                EditorSection.SWIPE_COLORS -> {
+                    if (inlineSwipe) item(key = "colors_preview") {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            EditorPreview(4, swipe = colorSample)
+                        }
+                    }
+                    item(key = "colors_master") {
+                        SettingsCard(null) {
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_shortcuts_colors_enabled),
+                                summary = stringResource(R.string.settings_shortcuts_colors_help),
+                                checked = shortcuts.highlight,
+                                onCheckedChange = { shortcuts = shortcuts.copy(highlight = it) }
+                            )
+                        }
+                    }
+                    if (shortcuts.highlight) item(key = "colors_detail") {
+                        SettingsCard(R.string.settings_shortcuts_colors_group) {
+                            val chinese = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
+                            shortcuts.accents.entries.forEachIndexed { index, (action, accent) ->
+                                if (index > 0) HorizontalDivider()
+                                val description = when (action) {
+                                    SwipeAction.SELECT_ALL -> R.string.settings_shortcuts_select_state
+                                    SwipeAction.CUT, SwipeAction.COPY -> R.string.settings_shortcuts_selection_state
+                                    SwipeAction.PASTE -> R.string.settings_shortcuts_paste_state
+                                    SwipeAction.UNDO -> R.string.settings_shortcuts_undo_state
+                                    SwipeAction.REDO -> R.string.settings_shortcuts_redo_state
+                                    else -> return@forEachIndexed
+                                }
+                                fun update(next: SwipeAccent) {
+                                    shortcuts = shortcuts.copy(accents = shortcuts.accents + (action to next))
+                                }
+                                ColorPreferenceItem(
+                                    backdrop = pageBackdrop, title = action.title(chinese),
+                                    color = accent.color(currentModeIsDark), isDark = currentModeIsDark,
+                                    followsOtherMode = false, sourceColor = accent.color(!currentModeIsDark),
+                                    description = stringResource(description), highlighted = accent.enabled,
+                                    onHighlight = { update(accent.copy(enabled = it)) },
+                                    onColorChange = { color, _ ->
+                                        update(if (currentModeIsDark) accent.copy(dark = color) else accent.copy(light = color))
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (shortcuts.highlight) item(key = "colors_reset") {
+                        SettingsCard(null) {
+                            BasicComponent(
+                                title = stringResource(R.string.settings_shortcuts_colors_reset),
+                                onClick = {
+                                    shortcuts = shortcuts.copy(accents = shortcuts.accents.mapValues { (action, old) ->
+                                        val palette = SwipeAccent.defaults.getValue(action)
+                                        if (currentModeIsDark) old.copy(dark = palette.dark) else old.copy(light = palette.light)
+                                    })
+                                }
+                            )
+                        }
+                    }
+                }
+                EditorSection.SHORTCUTS -> {
+                    if (inlineSwipe) item(key = "swipe_preview") {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            EditorPreview(4, swipe = swipeSample)
+                        }
+                    }
+                    item(key = "swipe_options") {
+                        SettingsCard(null) {
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_shortcuts_enabled),
+                                summary = stringResource(R.string.settings_shortcuts_desc),
+                                checked = shortcuts.enabled,
+                                onCheckedChange = { shortcuts = shortcuts.copy(enabled = it) }
+                            )
+                            HorizontalDivider()
+                            val layouts = stringArrayResource(R.array.settings_shortcut_layouts)
+                            WindowDropdownPreference(
+                                entry = DropdownEntry(SwipeLayout.entries.map { layout ->
+                                    DropdownItem(text = layouts[layout.ordinal], selected = swipeLayout == layout,
+                                        icon = { modifier -> LayoutIcon(layout, modifier) },
+                                        onClick = { swipeLayout = layout })
+                                }),
+                                title = stringResource(R.string.settings_shortcut_layout),
+                                summary = stringResource(R.string.settings_shortcut_layout_desc)
+                            )
+                            HorizontalDivider()
+                            val modes = stringArrayResource(R.array.settings_shortcuts_modes)
+                            WindowDropdownPreference(
+                                entry = DropdownEntry(SwipeHint.entries.map { mode ->
+                                    DropdownItem(
+                                        text = modes[mode.ordinal], selected = shortcuts.mode == mode,
+                                        icon = { modifier -> SwipeHintKey(mode, swipeSample, modifier) },
+                                        onClick = { shortcuts = shortcuts.copy(mode = mode) }
+                                    )
+                                }),
+                                title = stringResource(R.string.settings_shortcuts_mode),
+                                summary = if (shortcuts.mode == SwipeHint.AUTO)
+                                    stringResource(R.string.settings_shortcuts_auto) else null
+                            )
+                            HorizontalDivider()
+                            ArrowPreference(
+                                title = stringResource(R.string.settings_shortcuts_colors),
+                                summary = stringResource(if (shortcuts.highlight) R.string.settings_shortcuts_colors_desc
+                                    else R.string.settings_shortcuts_colors_off),
+                                onClick = { select(EditorSection.SWIPE_COLORS) }
+                            )
+                        }
+                    }
+                    item(key = "swipe_demo") {
+                        SettingsCard(R.string.settings_shortcuts_preview) {
+                            if (swipeLayout != SwipeLayout.NUMBERS) {
+                                SwitchPreference(
+                                    title = stringResource(R.string.settings_shortcuts_symbols),
+                                    checked = previewSymbols,
+                                    onCheckedChange = { previewSymbols = it }
+                                )
+                                HorizontalDivider()
+                            }
+                            SliderPreferenceItem(
+                                title = stringResource(R.string.settings_shortcuts_height),
+                                value = previewHeight, step = 1f,
+                                range = minOf(32f, keySize.heightDp.toFloat())..maxOf(52f, keySize.heightDp.toFloat()),
+                                format = { "${it.roundToInt()} dp" }, onValueChange = { previewHeight = it }
+                            )
+                        }
+                    }
+                    val bound = swipeSample.bindings
+                    if (bound.isNotEmpty()) item(key = "swipe_keys_" + swipeLayout.name) {
+                        SettingsCard(R.string.settings_shortcuts_assigned) {
+                            val chinese = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
+                            swipeLayout.keys.filter { it in bound }.forEachIndexed { index, key ->
+                                val binding = bound.getValue(key)
+                                if (index > 0) HorizontalDivider()
+                                ShortcutPreference(
+                                    title = "${swipeLayout.label(key)}    ${binding.action.title(chinese)}",
+                                    text = binding.text,
+                                    onClick = { shortcutKey = key }
+                                )
+                            }
+                        }
+                    }
+                }
                 EditorSection.MORE -> {
                     item(key = "module") {
                         SettingsCard(R.string.settings_module) {
@@ -1294,13 +1520,12 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
             .clipToBounds()
     ) {
         val previewWidth = minOf(maxWidth, 436.dp) - 52.dp
-        val rows = KeyboardSample.rowsFor(previewWidth.value, maxHeight.value)
         val editing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         AnimatedContent(
             targetState = section,
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
-                val returning = targetState == EditorSection.HOME
+                val returning = targetState == EditorSection.HOME || initialState == EditorSection.SWIPE_COLORS
                 val enter = slideInHorizontally(tween(260)) { if (returning) -it / 4 else it }
                 val exit = slideOutHorizontally(tween(260)) { if (returning) it else -it / 4 }
                 (enter togetherWith exit).apply { targetContentZIndex = if (returning) -1f else 1f }
@@ -1309,6 +1534,14 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
         ) { page ->
             // Keep the outgoing and incoming pages' layers independent during navigation.
             val list = listStates[page.ordinal]
+            // Keep every letter reachable when the pinned preview would lose rows.
+            val sample = when (page) {
+                EditorSection.SHORTCUTS -> swipeSample
+                EditorSection.SWIPE_COLORS -> colorSample
+                else -> null
+            }
+            val rows = KeyboardSample.rowsFor(previewWidth.value, maxHeight.value, sample?.height ?: style.keyHeight)
+            val inlineSwipe = sample != null && (rows < 4 || maxHeight < 710.dp)
             val scroll = MiuixScrollBehavior()
             val body = if (pageBackdrop != null) rememberLayerBackdrop(backgroundColor = surface) else null
             Scaffold(
@@ -1323,7 +1556,7 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                         progressiveBlur = body != null,
                         navigationIcon = {
                             if (page != EditorSection.HOME) {
-                                GlassIconButton(onClick = ::returnHome) {
+                                GlassIconButton(onClick = ::back) {
                                     Icon(
                                         imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
                                         contentDescription = stringResource(R.string.settings_home_back),
@@ -1333,55 +1566,72 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                             }
                         },
                         actions = {
-                            GlassIconButton(onClick = { saveSettings() }) {
-                                Icon(
-                                    imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
-                                    contentDescription = stringResource(R.string.settings_save_title),
-                                    tint = MiuixTheme.colorScheme.primary
-                                )
+                            val label = stringResource(R.string.settings_undo_change)
+                            if (history.canUndo) {
+                                GlassIconButton(onClick = ::undoChange) {
+                                    ShortcutIcon(SwipeAction.UNDO, MiuixTheme.colorScheme.primary,
+                                        Modifier.size(24.dp).semantics { contentDescription = label })
+                                }
                             }
                         },
                         bottomContent = {
-                            if (page != EditorSection.HOME && !editing) {
+                            if (page != EditorSection.HOME && !editing && !inlineSwipe) {
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    EditorPreview(rows, page == EditorSection.TOOLBAR, body)
+                                    EditorPreview(rows, page == EditorSection.TOOLBAR, body, sample)
                                 }
                             }
                         }
                     )
                 }
             ) { padding ->
-                EditorList(
-                    page,
-                    Modifier.fillMaxSize()
-                        .then(if (body != null) Modifier.layerBackdrop(body) else Modifier.background(surface))
-                        .navigationBarsPadding().imePadding().overScrollVertical()
-                        .nestedScroll(scroll.nestedScrollConnection),
-                    padding
-                )
+                CompositionLocalProvider(LocalSliderEdit provides recordSlider) {
+                    EditorList(
+                        page,
+                        Modifier.fillMaxSize()
+                            .then(if (body != null) Modifier.layerBackdrop(body) else Modifier.background(surface))
+                            .navigationBarsPadding().imePadding().overScrollVertical()
+                            .nestedScroll(scroll.nestedScrollConnection),
+                        padding, inlineSwipe
+                    )
+                }
             }
         }
 
+        shortcutKey?.let { key ->
+            ShortcutDialog(pageBackdrop, swipeLayout.label(key), swipeSample.bindings[key],
+                onDismiss = { shortcutKey = null },
+                onBind = { shortcuts = shortcuts.assign(key, it, swipeLayout) }
+            )
+        }
         ThemeImportDialog(
             backdrop = pageBackdrop,
             show = showImport,
             onDismiss = { showImport = false },
             onImport = { source ->
-                ThemeTransfer.importProfiles(preferencesContext, source, keyboardDraft()) { imported ->
-                    val light = AppearanceDraft(imported.light)
-                    val dark = AppearanceDraft(imported.dark)
-                    val apply: () -> Unit = {
-                        lightDraft = light
-                        darkDraft = dark
-                        appleKeySounds = imported.appleKeySounds
-                        numberPadFirst = imported.numberPadFirst
-                        numberBackLeft = imported.numberBackLeft
-                        emojiKey = imported.emojiKey
-                        undoDeletes = imported.undoDeletes
-                        swipeDelete = imported.swipeDelete
-                    }
-                    apply
-                }
+                ThemeTransfer.importProfiles(source, keyboardDraft(), autoSave::importProfiles, ::prepareProfiles)
+            }
+        )
+    }
+}
+
+@Composable
+private fun ShortcutPreference(title: String, text: String, onClick: () -> Unit) {
+    if (text.isEmpty()) {
+        ArrowPreference(title = title, onClick = onClick)
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val available = maxWidth * .42f
+        ArrowPreference(
+            title = title,
+            onClick = onClick,
+            endActions = {
+                Text(
+                    text = text, modifier = Modifier.widthIn(max = available),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MiuixTheme.textStyles.body1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
             }
         )
     }
@@ -1393,6 +1643,8 @@ private enum class EditorSection(val title: Int) {
     KEYS(R.string.settings_keys),
     CANDIDATES(R.string.settings_words),
     TOOLBAR(R.string.settings_toolbar),
+    SHORTCUTS(R.string.settings_shortcuts),
+    SWIPE_COLORS(R.string.settings_shortcuts_colors),
     MORE(R.string.settings_more)
 }
 
@@ -1510,6 +1762,7 @@ private fun KeyboardPreview(
     rows: Int,
     toolbar: Boolean,
     emojiKey: Boolean,
+    swipe: SwipeSample?,
     onCandidates: () -> Unit,
     onKeys: () -> Unit
 ) {
@@ -1594,6 +1847,7 @@ private fun KeyboardPreview(
                 rows = rows,
                 toolbar = toolbar,
                 emojiKey = emojiKey,
+                swipe = swipe,
                 onCandidates = onCandidates,
                 onKeys = onKeys,
                 modifier = Modifier.clip(previewShape)
@@ -1743,21 +1997,29 @@ private fun GlassRawOverrideEditor(
         )
         sharedGlassFields.filter { it != GlassOverrideField.MATERIAL_TYPE }.forEach { field ->
             val index = field.ordinal
-            val valid = GlassMaterialOverrides.isValid(field, values[index])
+            // Incomplete vectors must not replace the last valid value or block other saves.
+            var incomplete by rememberSaveable(values[index]) { mutableStateOf<String?>(null) }
             Column(Modifier.fillMaxWidth().padding(top = 16.dp).alpha(if (enabled) 1f else 0.38f)) {
                 Text(stringResource(titles[index]), style = MiuixTheme.textStyles.main)
                 Text(stringResource(descriptions[index]), style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 Spacer(Modifier.height(8.dp))
                 TextField(
-                    value = values[index],
+                    value = incomplete ?: values[index],
                     enabled = enabled,
-                    onValueChange = { if (it.length <= 4096) onValueChange(index, it) },
+                    onValueChange = { text ->
+                        if (text.length <= 4096) {
+                            if (GlassMaterialOverrides.isValid(field, text)) {
+                                incomplete = null
+                                onValueChange(index, text)
+                            } else incomplete = text
+                        }
+                    },
                     label = stringResource(R.string.settings_glass_default),
                     singleLine = field == GlassOverrideField.MATERIAL_TYPE || field == GlassOverrideField.BLUR_RADII,
                     modifier = Modifier.fillMaxWidth().revealOnIme()
                 )
-                if (!valid) {
+                if (incomplete != null) {
                     Text(stringResource(R.string.settings_glass_invalid), color = MiuixTheme.colorScheme.error,
                         style = MiuixTheme.textStyles.body2)
                 }
@@ -1868,6 +2130,17 @@ private fun IconShapePreferenceItem(
     // 文件选择改由宿主 Activity 发起，结果经 HostActivityResultBridge 回传。
     val registryOwner = LocalActivityResultRegistryOwner.current
     val hostActivity = remember(context) { context.findHostActivity() }
+    var incomplete by remember(value) { mutableStateOf<String?>(null) }
+
+    fun updateIcon(text: String): Boolean {
+        if (runCatching { ThemeJson.validateIcon(text) }.isFailure) {
+            incomplete = text
+            return false
+        }
+        incomplete = null
+        onValueChange(text)
+        return true
+    }
 
     fun applyPickedSvg(uri: Uri?) {
         val text = uri?.let { picked ->
@@ -1886,7 +2159,7 @@ private fun IconShapePreferenceItem(
             return
         }
         // Keep the document: extracting only d would discard transforms and fill rules.
-        onValueChange(requireNotNull(text))
+        if (!updateIcon(requireNotNull(text))) return
         Toast.makeText(
             context,
             resources.getString(R.string.settings_icon_shape_imported, paths.size),
@@ -1946,11 +2219,15 @@ private fun IconShapePreferenceItem(
         )
         Spacer(modifier = Modifier.height(12.dp))
         TextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = incomplete ?: value,
+            onValueChange = { updateIcon(it) },
             label = stringResource(R.string.settings_icon_shape_label),
             modifier = Modifier.fillMaxWidth().revealOnIme()
         )
+        if (incomplete != null) {
+            Text(stringResource(R.string.settings_icon_shape_invalid), color = MiuixTheme.colorScheme.error,
+                style = MiuixTheme.textStyles.body2)
+        }
         Spacer(modifier = Modifier.height(4.dp))
         if (launchSvgPicker != null) {
             BasicComponent(
@@ -1966,7 +2243,7 @@ private fun IconShapePreferenceItem(
             titleColor = BasicComponentDefaults.titleColor(
                 color = MiuixTheme.colorScheme.primary
             ),
-            onClick = onReset
+            onClick = { incomplete = null; onReset() }
         )
     }
 }
@@ -1980,6 +2257,9 @@ private fun ColorPreferenceItem(
     followsOtherMode: Boolean,
     sourceColor: Int,
     enabled: Boolean = true,
+    description: String? = null,
+    highlighted: Boolean = false,
+    onHighlight: ((Boolean) -> Unit)? = null,
     onColorChange: (Int, Boolean) -> Unit
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
@@ -1998,27 +2278,34 @@ private fun ColorPreferenceItem(
         showDialog = false
     }
 
-    ArrowPreference(
-        title = title,
-        enabled = enabled,
-        summary = if (followsOtherMode) {
-            stringResource(R.string.settings_color_follow_summary, formatArgb(color), followTitle)
-        } else {
-            formatArgb(color)
-        },
-        startAction = {
-            ColorSwatch(
-                color = color,
-                modifier = Modifier.padding(end = 16.dp).size(36.dp)
-            )
-        },
-        onClick = {
-            selectedColor = color
-            followingDraft = followsOtherMode
-            hexInput = formatArgb(color)
-            showDialog = true
-        }
-    )
+    // The row can keep its click handler across palette and day/night changes.
+    // Start a new draft from the visible swatch without overwriting live edits.
+    val currentColor by rememberUpdatedState(color)
+    val currentFollow by rememberUpdatedState(followsOtherMode)
+    fun openPicker() {
+        selectedColor = currentColor
+        followingDraft = currentFollow
+        hexInput = formatArgb(currentColor)
+        showDialog = true
+    }
+    val swatch: @Composable () -> Unit = {
+        ColorSwatch(color = color, modifier = Modifier.padding(end = 16.dp).size(36.dp))
+    }
+    if (onHighlight == null) {
+        ArrowPreference(
+            title = title,
+            enabled = enabled,
+            summary = if (followsOtherMode) {
+                stringResource(R.string.settings_color_follow_summary, formatArgb(color), followTitle)
+            } else formatArgb(color),
+            startAction = swatch, onClick = ::openPicker
+        )
+    } else {
+        BasicComponent(
+            title = title, summary = description, startAction = swatch, onClick = ::openPicker,
+            endActions = { Switch(checked = highlighted, onCheckedChange = onHighlight) }
+        )
+    }
 
     GlassDialog(
         backdrop = backdrop,
@@ -2034,7 +2321,7 @@ private fun ColorPreferenceItem(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                SwitchPreference(
+                if (onHighlight == null) SwitchPreference(
                     checked = followingDraft,
                     onCheckedChange = { following ->
                         if (!following) {
@@ -2171,12 +2458,18 @@ private fun SliderPreferenceItem(
     format: (Float) -> String,
     onValueChange: (Float) -> Unit
 ) {
+    val record = LocalSliderEdit.current
+    var gesture by remember { mutableStateOf(Any()) }
     SliderPreference(
         title = title,
         enabled = enabled,
         valueText = format(value),
         value = value.coerceIn(range),
-        onValueChange = { onValueChange(((it / step).roundToInt() * step).coerceIn(range)) },
+        onValueChange = {
+            onValueChange(((it / step).roundToInt() * step).coerceIn(range))
+            record(gesture)
+        },
+        onValueChangeFinished = { gesture = Any() },
         valueRange = range,
         modifier = Modifier.semantics { contentDescription = title }
     )

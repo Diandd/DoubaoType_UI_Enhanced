@@ -51,6 +51,7 @@ object WeTypeHostLauncher {
             setCanceledOnTouchOutside(false)
             // Compose owns the list and dialog IME insets. Do not pan the entire host window.
             window?.let {
+                it.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
                 WindowCompat.setDecorFitsSystemWindows(it, false)
                 it.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
             }

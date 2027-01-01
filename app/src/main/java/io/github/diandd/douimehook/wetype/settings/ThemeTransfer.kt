@@ -30,7 +30,7 @@ internal object ThemeTransfer {
     // Build both drafts before committing. Only replace the live preview after a successful save.
     @StringRes
     fun importProfiles(
-        context: Context, source: String, current: Profiles, prepare: (Profiles) -> (() -> Unit)
+        source: String, current: Profiles, persist: (Profiles) -> Boolean, prepare: (Profiles) -> (() -> Unit)
     ): Int? {
         if (source.length > ThemeJson.MAX_CHARS) return R.string.settings_theme_too_large
         val profiles = try {
@@ -45,7 +45,7 @@ internal object ThemeTransfer {
         } catch (_: Exception) {
             return R.string.settings_theme_invalid
         }
-        if (!WeTypeSettings.save(context, profiles)) return R.string.settings_save_failed
+        if (!persist(profiles)) return R.string.settings_save_failed
         apply()
         return null
     }

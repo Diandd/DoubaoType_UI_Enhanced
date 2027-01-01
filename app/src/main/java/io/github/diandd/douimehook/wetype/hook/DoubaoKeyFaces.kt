@@ -41,6 +41,8 @@ internal class DoubaoKeyFaces {
         var caption = KeyCaption.OTHER
         var dimArrow = false
         var hasSwipeHint = false
+        var swipeLabel: String? = null
+        var labelBottom = 0f
         var insetY = 0
         val visualTop get() = top + insetY
         val visualBottom get() = bottom - insetY
@@ -55,6 +57,12 @@ internal class DoubaoKeyFaces {
 
     private val keys = ArrayList<Face>(48)
     val visibleFaces: List<Face> get() = keys
+    // Wait for a complete keyboard, not a popup or a partially redrawn action key.
+    fun singleRowHeight(): Int? {
+        val caps = keys.filter { it.visible && it.swipeLabel != null && it.visualHeight > 0 }
+        if (caps.size < 8) return null
+        return caps.map { it.visualHeight }.sorted()[caps.size / 2]
+    }
     private val held = HashMap<Int, Face>()
     private var rebuilding = false
     private var fading = false
@@ -83,6 +91,8 @@ internal class DoubaoKeyFaces {
         }
         val key = face ?: Face(left, top, right, bottom).also { keys.add(it) }
         key.hasSwipeHint = false
+        key.swipeLabel = null
+        key.labelBottom = 0f
         key.caption = KeyCaption.OTHER
         key.dimArrow = false
         key.insetY = insetY

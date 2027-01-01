@@ -35,6 +35,31 @@ internal fun doubaoRadius(value: Float, width: Float, height: Float, letterWidth
     return (value * minOf(width, letterWidth) / 92f).coerceIn(0f, minOf(width, height) / 2f)
 }
 
+// KeyboardView can keep the portrait configuration after the IME rotates.
+// Only trust the geometry on its own for an unmistakably wide keyboard.
+internal fun doubaoWideKeyboard(width: Int, height: Int, landscape: Boolean): Boolean =
+    width > 0 && height > 0 && (landscape || width >= 3f * height)
+
+// The nine-key rail is drawn before the first normal key. It spans three
+// rows, including two gaps of 2 x 2.75 skin units. Use a single row for
+// the rail and double-height Enter, even on the first or a partial repaint.
+internal fun doubaoLandscapeRadius(
+    radius: Float, boardWidth: Int, width: Float, height: Float, railHeight: Float, skinScale: Float
+): Float {
+    if (radius <= 0f || width <= 0f || height <= 0f) return 0f
+    if (boardWidth <= 0) return radius
+    val row = if (railHeight > 0f && height > railHeight / 2f) {
+        val gap = 5.5f * skinScale
+        if (gap > 0f && gap * 2 < railHeight) (railHeight - 2 * gap) / 3f else railHeight / 3f
+    } else height
+    // Compare one visible row to a standard letter, never to the space
+    // bar or the whole symbol rail. At half height allow 25%, at full
+    // height 30%. A long key and its neighbours keep the same corners.
+    val aspect = row / doubaoLetterWidth(boardWidth)
+    val fraction = (.20f + .10f * aspect).coerceIn(.25f, .30f)
+    return minOf(radius, minOf(width, height, row) * fraction)
+}
+
 internal fun doubaoArgb(value: String): Int? {
     val s = value.trim()
     if (!s.startsWith("rgba(") || !s.endsWith(')')) return null
@@ -77,18 +102,26 @@ internal class DoubaoPalette {
     fun role(argb: Int): FillRole? = roles[argb]
 }
 
-/** The 9-key and number layouts reserve the left 66 of 357 units for a
- * scrollable filter list above the symbol key. Allow for margins, landscape
- * insets, and floating layouts, but never match a full panel or a key row. */
+/** The 9-key and number layouts reserve the first column of the keypad
+ * for a scrolling list, with a single key below it. In split mode the
+ * keypad can occupy either half of a much wider drawing surface. */
 internal fun isDoubaoSymbolRail(
     left: Int, top: Int, right: Int, bottom: Int, width: Int, height: Int
 ): Boolean {
-    if (width <= 0 || height <= 0) return false
-    val w = right - left
-    val h = bottom - top
-    return left >= -width * .02f && left <= width * .14f && right <= width * .34f &&
-        top >= -height * .03f && top <= height * .26f && bottom <= height * 1.03f &&
-        w >= width * .085f && w <= width * .225f && h >= height * .56f && h <= height * .83f
+    if (width <= 0 || height <= 0 || left < -width * .02f ||
+        top < -height * .03f || top >= height / 2f || bottom > height * 1.03f) return false
+
+    // Both layouts reserve three of the four key rows for the rail. The
+    // toolbar above it keeps its height when the user shortens the keyboard.
+    val rows = height - top
+    val h = (bottom - top).toFloat()
+    if (h !in rows * .64f..rows * .81f) return false
+
+    val w = (right - left).toFloat()
+    val full = left <= width * .14f && right <= width * .34f && w in width * .085f..width * .225f
+    val split = (left <= width * .16f || left.toFloat() in width * .47f..width * .62f) &&
+        w in width * .055f..width * .105f
+    return full || split
 }
 
 /**

@@ -14,7 +14,7 @@ import java.io.StringWriter
 /** Only export appearance and keyboard options. Device state and editor contents stay local. */
 internal object ThemeJson {
     private const val FORMAT = "douime-theme"
-    private const val VERSION = 3
+    private const val VERSION = 6
     // Leave room for ClipData metadata and UTF-16 expansion in the clipboard transaction.
     const val MAX_CHARS = 256 * 1024
     class UnsupportedVersion : IllegalArgumentException()
@@ -36,6 +36,31 @@ internal object ThemeJson {
             json.name("emojiKey").value(profiles.emojiKey)
             json.name("undoDeletes").value(profiles.undoDeletes)
             json.name("swipeDelete").value(profiles.swipeDelete)
+            json.name("swipeDownEnabled").value(profiles.shortcuts.enabled)
+            json.name("swipeDownMode").value(profiles.shortcuts.mode.name)
+            json.name("swipeDownHighlight").value(profiles.shortcuts.highlight)
+            json.name("swipeDownAccents").beginObject()
+            profiles.shortcuts.accents.forEach { (action, accent) ->
+                json.name(action.name).beginObject()
+                json.name("enabled").value(accent.enabled)
+                json.name("light").value(color(accent.light))
+                json.name("dark").value(color(accent.dark))
+                json.endObject()
+            }
+            json.endObject()
+            json.name("wideNine").value(profiles.wideNine.name)
+            json.name("swipeDownLayouts").beginObject()
+            profiles.shortcuts.layouts.forEach { (layout, bindings) ->
+                json.name(layout.name).beginObject()
+                bindings.toSortedMap().forEach { (key, action) -> json.name(key.toString()).value(action.encode()) }
+                json.endObject()
+            }
+            json.endObject()
+            json.name("swipeDownKeys").beginObject()
+            profiles.shortcuts.bindings.toSortedMap().forEach { (key, action) ->
+                json.name(key.toString()).value(action.encode())
+            }
+            json.endObject()
             json.endObject()
             json.endObject()
         }
@@ -92,24 +117,46 @@ internal object ThemeJson {
         }
         require(top["format"] == FORMAT)
         val fields = setOf("format", "schemaVersion", "light", "dark")
-        val keyboard = when (val version = top["schemaVersion"]) {
+        val keyboard = when (val version = top["schemaVersion"] as? Int ?: throw UnsupportedVersion()) {
             1 -> {
                 // Version 1 contained only appearance. Preserve the current switches.
                 require(top.keys == fields)
                 current
             }
-            2, VERSION -> {
+            2, 3, 4, 5, VERSION -> {
                 require(top.keys == fields + "keyboard")
                 val settings = top["keyboard"] as Map<*, *>
                 val keys = setOf("appleKeySounds", "numberPadFirst", "numberBackLeft", "emojiKey", "undoDeletes")
-                require(settings.keys == if (version == 2) keys else keys + "swipeDelete")
+                val editKeys = keys + "swipeDelete"
+                val swipeKeys = editKeys + setOf("swipeDownEnabled", "swipeDownMode", "swipeDownKeys")
+                val accentKeys = swipeKeys + setOf("swipeDownHighlight", "swipeDownAccents")
+                require(settings.keys == when (version) {
+                    2 -> keys
+                    3 -> editKeys
+                    4 -> swipeKeys
+                    5 -> accentKeys
+                    else -> accentKeys + setOf("swipeDownLayouts", "wideNine")
+                })
                 current.copy(
                     appleKeySounds = settings["appleKeySounds"] as Boolean,
                     numberPadFirst = settings["numberPadFirst"] as Boolean,
                     numberBackLeft = settings["numberBackLeft"] as Boolean,
                     emojiKey = settings["emojiKey"] as Boolean,
                     undoDeletes = settings["undoDeletes"] as Boolean,
-                    swipeDelete = if (version == 2) current.swipeDelete else settings["swipeDelete"] as Boolean
+                    swipeDelete = if (version == 2) current.swipeDelete else settings["swipeDelete"] as Boolean,
+                    wideNine = if (version < 6) current.wideNine else WideNineMode.valueOf(settings["wideNine"] as String),
+                    shortcuts = if (version < 4) current.shortcuts else SwipeShortcuts.decode(
+                        settings["swipeDownEnabled"] as Boolean, settings["swipeDownMode"] as String,
+                        settings["swipeDownKeys"] as Map<*, *>
+                    ).copy(
+                        layouts = if (version < 6) current.shortcuts.layouts else {
+                            val layouts = settings["swipeDownLayouts"] as Map<*, *>
+                            require(layouts.keys == SwipeLayout.additional.map { it.name }.toSet())
+                            SwipeLayout.additional.associateWith { SwipeShortcuts.decodeKeys(layouts[it.name] as Map<*, *>) }
+                        },
+                        highlight = if (version < 5) current.shortcuts.highlight else settings["swipeDownHighlight"] as Boolean,
+                        accents = if (version < 5) current.shortcuts.accents else accents(settings["swipeDownAccents"])
+                    )
                 )
             }
             else -> throw UnsupportedVersion()
@@ -120,14 +167,24 @@ internal object ThemeJson {
         return loaded.withSharedAppearance()
     }
 
-    // Bounded schema: the deepest object is appearanceColors or glassOverrides.
+    private fun accents(value: Any?): Map<SwipeAction, SwipeAccent> {
+        val colors = value as Map<*, *>
+        require(colors.keys == SwipeAccent.defaults.keys.map { it.name }.toSet())
+        return SwipeAccent.defaults.mapValues { (action, _) ->
+            val entry = colors[action.name] as Map<*, *>
+            require(entry.keys == setOf("enabled", "light", "dark"))
+            SwipeAccent(parseColor(entry["light"]), parseColor(entry["dark"]), entry["enabled"] as Boolean)
+        }
+    }
+
+    // At most keyboard -> swipeDownAccents or swipeDownLayouts -> action or layout.
     private fun JsonReader.readObject(depth: Int): Map<String, Any> {
-        require(depth <= 2)
+        require(depth <= 3)
         val entries = mutableMapOf<String, Any>()
         beginObject()
         while (hasNext()) {
             val key = nextName()
-            require(key !in entries && entries.size < 24)
+            require(key !in entries && entries.size < 26)
             entries[key] = when (peek()) {
                 JsonToken.BEGIN_OBJECT -> readObject(depth + 1)
                 JsonToken.BEGIN_ARRAY -> {
@@ -199,19 +256,21 @@ internal object ThemeJson {
     private fun validate(profiles: Profiles) {
         // Reject invalid ranges, unknown colors and cycles instead of silently clipping a theme.
         require(WeTypeSettings.run { profiles.normalized() } == profiles)
-        for (s in listOf(profiles.light, profiles.dark)) {
-            val source = s.customIconPath
-            if (source.isBlank()) continue
-            if (source.length > MAX_CHARS) throw TooLarge()
-            val paths = if (source.trimStart().startsWith('<')) {
-                require(!source.contains("<!DOCTYPE", ignoreCase = true))
-                SvgPathImporter.extractPaths(source).map { it.pathData }
-            } else source.lines().map { it.trim() }.filter { it.isNotEmpty() }
-            require(paths.isNotEmpty())
-            for (data in paths) {
-                require(data.trimStart().firstOrNull()?.lowercaseChar() == 'm')
-                requireNotNull(PathParser.createPathFromPathData(SvgPathNormalizer.normalize(data)))
-            }
+        validateIcon(profiles.light.customIconPath)
+        validateIcon(profiles.dark.customIconPath)
+    }
+
+    fun validateIcon(source: String) {
+        if (source.isBlank()) return
+        if (source.length > MAX_CHARS) throw TooLarge()
+        val paths = if (source.trimStart().startsWith('<')) {
+            require(!source.contains("<!DOCTYPE", ignoreCase = true))
+            SvgPathImporter.extractPaths(source).map { it.pathData }
+        } else source.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        require(paths.isNotEmpty())
+        for (data in paths) {
+            require(data.trimStart().firstOrNull()?.lowercaseChar() == 'm')
+            requireNotNull(PathParser.createPathFromPathData(SvgPathNormalizer.normalize(data)))
         }
     }
 }

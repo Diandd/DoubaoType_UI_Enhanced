@@ -11,6 +11,25 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Region
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableStateOf
+import io.github.diandd.douimehook.wetype.hook.effectiveSwipeHint
+import io.github.diandd.douimehook.wetype.hook.swipeSymbolSide
+import io.github.diandd.douimehook.wetype.hook.swipeHintWidth
+import io.github.diandd.douimehook.wetype.settings.SwipeLayout
+import io.github.diandd.douimehook.wetype.settings.SwipeAction
+import io.github.diandd.douimehook.wetype.settings.SwipeHint
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.platform.LocalConfiguration
+import io.github.diandd.douimehook.wetype.graphics.SwipePainter
+import io.github.diandd.douimehook.wetype.hook.LetterSwipe
+import io.github.diandd.douimehook.wetype.settings.SwipeShortcuts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -24,6 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.style.TextAlign
+import io.github.diandd.douimehook.wetype.settings.SwipeBinding
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
@@ -51,6 +75,7 @@ import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
 internal data class PreviewStyle(
     val dark: Boolean,
     val keys: Int,
+    val keyHeight: Float,
     val keyCorner: Int,
     val brand: Int,
     val candidate: Int,
@@ -65,6 +90,44 @@ internal data class PreviewStyle(
     val contour: Boolean
 )
 
+internal data class SwipeSample(
+    val config: SwipeShortcuts, val symbols: Boolean, val height: Float,
+    val layout: SwipeLayout, val backLeft: Boolean, val colors: Boolean = false, val edit: (Char) -> Unit
+) {
+    val bindings get() = config.bindingsFor(layout)
+}
+
+/** The dropdown uses the keyboard painter. Automatic follows the live sample height. */
+@Composable
+internal fun SwipeHintKey(mode: SwipeHint, sample: SwipeSample, modifier: Modifier) {
+    val painter = remember { SwipePainter() }
+    val copy = remember { SwipeBinding(SwipeAction.COPY) }
+    val ink = MiuixTheme.colorScheme.onSurface
+    val chinese = LocalConfiguration.current.locales[0].language == "zh"
+    val room = sample.height * .5f - 16f * .37f - doubaoLineCenter(
+        DoubaoLabel.LETTER, "C", sample.height, KeyboardSample.LETTER, 0f, KeyboardSample.WIDTH, sample.symbols
+    )
+    val hint = if (mode == SwipeHint.AUTO) effectiveSwipeHint(mode, room, KeyboardSample.LETTER) else mode
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER } }
+    androidx.compose.foundation.Canvas(modifier.size(32.dp, 40.dp)) {
+        val w = size.width
+        val h = size.height
+        val cx = w * .5f
+        drawIntoCanvas { target ->
+            val c = target.nativeCanvas
+            paint.color = ink.copy(alpha = .09f).toArgb()
+            c.drawRoundRect(0f, 0f, w, h, w * .26f, w * .26f, paint)
+            paint.color = ink.toArgb()
+            paint.textSize = w * .48f
+            val y = if (hint == SwipeHint.HIDDEN) h * .5f else h * .395f
+            c.drawText("C", cx, y - (paint.ascent() + paint.descent()) * .5f, paint)
+            painter.mark(c, copy, hint, chinese, cx, h, w, h * .36f, ink.toArgb())
+        }
+    }
+}
+
+private data class SamplePress(val key: KeyboardSample.Key, val down: Boolean, val selected: Boolean)
+
 /** Fixed demo text. The sample has no input connection and never asks for typing data. */
 @Composable
 internal fun KeyboardSampleView(
@@ -73,6 +136,7 @@ internal fun KeyboardSampleView(
     rows: Int,
     toolbar: Boolean,
     emojiKey: Boolean,
+    swipe: SwipeSample?,
     onCandidates: () -> Unit,
     onKeys: () -> Unit,
     modifier: Modifier = Modifier
@@ -88,31 +152,112 @@ internal fun KeyboardSampleView(
         R.string.settings_preview_candidates, KeyboardSample.FIRST_WORD, KeyboardSample.PINYIN
     )
     val keysLabel = stringResource(R.string.settings_preview_keys)
-    val geometry = remember(style.keyCorner, toolbar, emojiKey) {
-        KeyGeometry(style.keyCorner, KeyboardSample.forPreview(toolbar, emojiKey))
+    val height = swipe?.height ?: style.keyHeight
+    val geometry = remember(style.keyCorner, toolbar, emojiKey, height, swipe?.layout, swipe?.backLeft) {
+        val keys = if (swipe != null && swipe.layout.grid)
+            KeyboardSample.grid(swipe.layout, swipe.backLeft, emojiKey)
+        else KeyboardSample.forPreview(toolbar, emojiKey)
+        KeyGeometry(style.keyCorner, keys, height)
     }
+    val chinese = LocalConfiguration.current.locales[0].language == "zh"
+    val press = remember(geometry) { mutableStateOf<SamplePress?>(null) }
     Column(
         modifier.fillMaxWidth().drawWithCache {
             val scale = size.width / KeyboardSample.WIDTH
-            val edges = if (scale > 0f) paint.edges(outerCorner.toPx() / scale, rows) else BarEdges()
+            val edges = if (scale > 0f) paint.edges(outerCorner.toPx() / scale, geometry.totalHeight(rows)) else BarEdges()
             onDrawBehind {
                 drawIntoCanvas { canvas ->
                     val target = canvas.nativeCanvas
                     val save = target.save()
                     target.scale(scale, scale)
-                    if (bar != null) bar.draw(target, style, edges.tools) else paint.candidates(target, style, edges)
-                    paint.keyboard(target, style, rows, geometry)
+                    if (bar != null) bar.draw(target, style, edges.tools)
+                    else if (swipe == null) paint.candidates(target, style, edges)
+                    paint.keyboard(target, style, rows, geometry, swipe, chinese, press.value)
                     target.restoreToCount(save)
                 }
             }
         }
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(KeyboardSample.WIDTH / KeyboardSample.BAR)
-            .semantics { contentDescription = headerLabel }
-            .clickable(enabled = !toolbar, onClick = onCandidates))
-        Box(Modifier.fillMaxWidth().aspectRatio(KeyboardSample.WIDTH / (KeyboardSample.height(rows) - KeyboardSample.BAR))
-            .semantics { contentDescription = keysLabel }
-            .clickable(onClick = onKeys))
+        val header = Modifier.fillMaxWidth().aspectRatio(KeyboardSample.WIDTH / KeyboardSample.BAR)
+        if (swipe == null) {
+            Box(header.semantics { contentDescription = headerLabel }
+                .clickable(enabled = !toolbar, onClick = onCandidates))
+        } else {
+            Box(header.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    stringResource(if (swipe.colors) R.string.settings_shortcuts_colors_preview
+                        else R.string.settings_shortcuts_tip),
+                    style = MiuixTheme.textStyles.body2, textAlign = TextAlign.Center, maxLines = 2,
+                    color = androidx.compose.ui.graphics.Color(if (style.dark) 0xfff4f4f4 else 0xff323235)
+                )
+            }
+        }
+        val board = Modifier.fillMaxWidth().aspectRatio(KeyboardSample.WIDTH / (geometry.totalHeight(rows) - KeyboardSample.BAR))
+        if (swipe == null) {
+            Box(board.semantics { contentDescription = keysLabel }.clickable(onClick = onKeys))
+        } else {
+            SwipeTargets(board, geometry, swipe, chinese) { press.value = it }
+        }
+    }
+}
+
+// Leave the function keys and the symbol strip free for scrolling.
+@Composable
+private fun SwipeTargets(
+    modifier: Modifier, geometry: KeyGeometry, sample: SwipeSample, chinese: Boolean,
+    update: (SamplePress?) -> Unit
+) {
+    val current = rememberUpdatedState(sample)
+    val render = rememberUpdatedState(update)
+    BoxWithConstraints(modifier) {
+        val unit = maxWidth / KeyboardSample.WIDTH
+        for (key in geometry.keys) {
+            val letter = sample.layout.keyFor(key.title) ?: continue
+            val action = sample.bindings[letter]?.action?.title(chinese)
+                ?: stringResource(R.string.settings_shortcuts_none)
+            val description = stringResource(R.string.settings_shortcuts_edit, key.title)
+            Box(Modifier.offset(unit * key.x, unit * (key.y - KeyboardSample.BAR))
+                .size(unit * key.width, unit * geometry.height)
+                .semantics {
+                    contentDescription = "$description · $action"
+                    onClick { sample.edit(letter); true }
+                }
+                .pointerInput(geometry, key) {
+                    awaitEachGesture {
+                        val start = awaitFirstDown()
+                        val h = size.height.toFloat()
+                        val slop = viewConfiguration.touchSlop
+                        val motion = LetterSwipe(start.position.x, start.position.y, h, slop)
+                        var tap = true
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.singleOrNull() ?: break
+                                if (change.id != start.id || change.isConsumed) break
+                                val delta = change.position - start.position
+                                if (delta.getDistance() > slop) tap = false
+                                motion.move(change.position.x, change.position.y, true)
+                                val up = current.value.symbols && key.hint.isNotEmpty() && delta.y < -maxOf(slop, h * .25f)
+                                if (motion.owned || up) change.consume()
+                                render.value(when {
+                                    motion.visible -> SamplePress(key, down = true, motion.selected)
+                                    up -> SamplePress(key, down = false, selected = true)
+                                    else -> null
+                                })
+                                if (!change.pressed) {
+                                    if (tap && !motion.owned) {
+                                        change.consume()
+                                        current.value.edit(letter)
+                                    }
+                                    break
+                                }
+                            }
+                        } finally {
+                            render.value(null)
+                        }
+                    }
+                })
+        }
     }
 }
 
@@ -143,14 +288,21 @@ internal fun NumberPadOrder(backLeft: Boolean, dark: Boolean) {
     }
 }
 
-private class KeyGeometry(corner: Int, val keys: List<KeyboardSample.Key>) {
-    val contour = WeTypeColorOsMaterial.KeyContour()
-    val paths = keys.map { it.width }.distinct().associateWith { width ->
-        val radius = doubaoRadius(
-            WeTypeSettings.keyCornerRadiusToHostUnits(corner), width, KeyboardSample.HEIGHT, KeyboardSample.LETTER
-        )
-        createWeTypeContinuousRoundedPath(width, KeyboardSample.HEIGHT, radius)
+private class KeyGeometry(corner: Int, source: List<KeyboardSample.Key>, val height: Float = KeyboardSample.HEIGHT) {
+    private val delta = height - KeyboardSample.HEIGHT
+    val step = KeyboardSample.STEP + delta
+    val keys = if (delta == 0f) source else source.map {
+        it.copy(y = it.y + delta * ((it.y - KeyboardSample.BAR) / KeyboardSample.STEP))
     }
+    fun totalHeight(rows: Int) = KeyboardSample.height(rows, height)
+    val contour = WeTypeColorOsMaterial.KeyContour()
+    fun keyHeight(key: KeyboardSample.Key) = height + (key.span - 1) * step
+    private val paths = keys.distinctBy { it.width to it.span }.associate { k ->
+        val h = keyHeight(k)
+        val radius = doubaoRadius(WeTypeSettings.keyCornerRadiusToHostUnits(corner), k.width, h, KeyboardSample.LETTER)
+        (k.width to k.span) to createWeTypeContinuousRoundedPath(k.width, h, radius)
+    }
+    fun path(key: KeyboardSample.Key) = paths.getValue(key.width to key.span)
 }
 
 // Read the actual continuous corner at the top of each line, in the same units as the glyphs.
@@ -170,13 +322,12 @@ private class KeyboardPainter(private val assets: AssetManager) {
     private fun foreground(style: PreviewStyle) = ink[if (style.dark) 1 else 0]
 
     private var lastCorner = -1f
-    private var lastRows = 0
+    private var lastHeight = 0f
     private var cachedEdges = BarEdges()
 
-    fun edges(corner: Float, rows: Int): BarEdges {
-        if (corner == lastCorner && rows == lastRows) return cachedEdges
+    fun edges(corner: Float, height: Float): BarEdges {
+        if (corner == lastCorner && height == lastHeight) return cachedEdges
         val width = KeyboardSample.WIDTH
-        val height = KeyboardSample.height(rows)
         val outline = createWeTypeContinuousRoundedPath(width, height, WeTypeCornerRadii(corner, corner, 0f, 0f))
         val mask = Region()
         mask.setPath(outline, Region(0, 0, width.toInt(), height.toInt()))
@@ -192,7 +343,7 @@ private class KeyboardPainter(private val assets: AssetManager) {
             tools = KeyboardSample.ToolbarLayout(inset(17))
         )
         lastCorner = corner
-        lastRows = rows
+        lastHeight = height
         return cachedEdges
     }
 
@@ -239,7 +390,7 @@ private class KeyboardPainter(private val assets: AssetManager) {
         for (key in row.keys) c.withTranslation(key.x, key.y) {
             val back = key.title == "arrow.left"
             fill.color = if (back) DOUBAO_BLUE else normal
-            drawPath(row.paths.getValue(key.width), fill)
+            drawPath(row.path(key), fill)
             bounds.set(0f, 0f, key.width, height)
             when (key.title) {
                 "arrow.left", "arrow.up" -> SfSymbols.drawSymbol(this, assets, key.title, bounds,
@@ -251,24 +402,57 @@ private class KeyboardPainter(private val assets: AssetManager) {
         }
     }
 
-    fun keyboard(c: Canvas, s: PreviewStyle, rows: Int, geometry: KeyGeometry) {
+    private val hints = SwipePainter()
+
+    fun keyboard(
+        c: Canvas, s: PreviewStyle, rows: Int, geometry: KeyGeometry, swipe: SwipeSample?,
+        chinese: Boolean, press: SamplePress?
+    ) {
         val secondary = if (s.dark) 0xaaffffff.toInt() else 0x99000000.toInt()
         val ink = foreground(s)
         val keyColor = if (s.contour) WeTypeColorOsMaterial.keyFill(s.dark, s.keys) else s.keys
         for (k in geometry.keys) {
-            if (k.y >= KeyboardSample.BAR + KeyboardSample.STEP * rows) break
+            if (k.y >= KeyboardSample.BAR + geometry.step * rows) break
             val width = k.width
-            val height = KeyboardSample.HEIGHT
+            val height = geometry.keyHeight(k)
             val x = width / 2
             val y = height / 2
             val saved = c.save()
             c.translate(k.x, k.y)
-            val path = geometry.paths.getValue(width)
+            val path = geometry.path(k)
             fill.color = if (k.title == "搜索") s.brand else keyColor
             c.drawPath(path, fill)
             if (s.contour && fill.alpha != 0) geometry.contour.draw(c, path, 0f, 0f, width, height, s.dark)
             bounds.set(0f, 0f, width, height)
-            when (k.title) {
+            val grid = swipe?.layout?.grid == true
+            val id = swipe?.layout?.keyFor(k.title)
+            if (grid && swipe != null && id != null) {
+                val digit = swipe.layout == SwipeLayout.NUMBERS
+                val size = when {
+                    digit -> height * .44f
+                    k.title == "通配" || k.title == "@#" -> height * .30f
+                    else -> height * .35f
+                }
+                SfSymbols.drawText(c, assets, k.title, x, y, size, ink)
+                if (swipe.symbols && k.hint.isNotEmpty())
+                    SfSymbols.drawText(c, assets, k.hint, width * .86f, height * .18f, height * .18f, secondary)
+                swipe.bindings[id]?.let { binding ->
+                    hints.mark(c, binding, swipe.config.mode, chinese, x, height, swipeHintWidth(width, height, true),
+                        height * (if (digit) .335f else .36f), secondary, swipe.config.accent(binding.action, s.dark))
+                }
+            } else when (k.title) {
+                "rail" -> {
+                    val marks = if (swipe?.layout == SwipeLayout.NUMBERS) "%+-*" else "，。？！"
+                    for (i in marks.indices) {
+                        if (i > 0) {
+                            fill.color = if (s.dark) 0x18ffffff else 0x10000000
+                            c.drawRect(0f, height * i / 4f, width, height * i / 4f + .6f, fill)
+                        }
+                        SfSymbols.drawText(c, assets, marks[i].toString(), x, height * (i + .5f) / 4f, 13f, ink)
+                    }
+                }
+                "return", "arrow.left" -> SfSymbols.drawSymbol(c, assets, k.title, bounds, 14f, ink)
+                "空格" -> label(c, k.title, x, y, 11.5f, ink)
                 "" -> Unit
                 "face.smiling" -> SfSymbols.drawSymbol(c, assets, k.title, bounds, height * .4f, ink, fitFraction = .78f)
                 "delete.left", "shift" -> SfSymbols.drawSymbol(c, assets, k.title, bounds, 15f, ink)
@@ -283,23 +467,47 @@ private class KeyboardPainter(private val assets: AssetManager) {
                     if (k.title == "123" && width >= height * 1.12f) 15f else 13f, ink)
                 else -> {
                     val pair = k.title == "，"
+                    val showSymbol = !pair && k.hint.isNotEmpty() && swipe?.symbols != false
                     val upper = if (pair) DoubaoLabel.PAIRED_MARK else DoubaoLabel.HINT
                     val lower = if (pair) DoubaoLabel.PAIRED_MARK else DoubaoLabel.LETTER
                     val hintY = y + doubaoLineCenter(upper, k.hint, height, width, -y, KeyboardSample.WIDTH)
                     val mainY = y + doubaoLineCenter(lower, k.title, height, width,
-                        if (pair) y else 0f, KeyboardSample.WIDTH, hasSwipeHint = !pair && k.hint.isNotEmpty())
+                        if (pair) y else 0f, KeyboardSample.WIDTH, hasSwipeHint = showSymbol)
                     if (pair) {
                         SfSymbols.drawText(c, assets, k.hint, x, hintY, 12f, secondary)
-                    } else {
+                    } else if (showSymbol) {
                         val halfW = width * DOUBAO_HINT_WIDTH / 2
                         val halfH = height * DOUBAO_HINT_HEIGHT / 2
                         bounds.set(x - halfW, hintY - halfH, x + halfW, hintY + halfH)
                         SfSymbols.drawText(c, assets, k.hint, bounds, 8f, secondary)
                     }
                     SfSymbols.drawText(c, assets, k.title, x, mainY, 16f, ink)
+                    if (!pair && swipe != null && id != null) swipe.bindings[id]?.let { binding ->
+                        hints.mark(c, binding, swipe.config.mode, chinese, x, height, width,
+                            height - mainY - 16f * .37f, secondary, swipe.config.accent(binding.action, s.dark))
+                    }
                 }
             }
             c.restoreToCount(saved)
+        }
+        if (press == null || swipe == null) return
+        val key = press.key
+        val cx = key.x + key.width / 2
+        val h = geometry.height
+        val radius = doubaoRadius(WeTypeSettings.keyCornerRadiusToHostUnits(s.keyCorner),
+            key.width, h, KeyboardSample.LETTER)
+        val plate = if (s.dark) 0xff49494d.toInt() else Color.WHITE
+        if (press.down) {
+            val binding = swipe.bindings[swipe.layout.keyFor(key.title) ?: return] ?: return
+            hints.prompt(c, binding, chinese, cx, key.y + h, h, KeyboardSample.WIDTH,
+                geometry.totalHeight(rows), radius, plate, s.brand or Color.BLACK,
+                if (press.selected) Color.WHITE else ink, press.selected)
+        } else {
+            val d = minOf(swipeSymbolSide(55f, 45f, KeyboardSample.WIDTH), cx * 2, (KeyboardSample.WIDTH - cx) * 2)
+            bounds.set(cx - d / 2, key.y - d - 3, cx + d / 2, key.y - 3)
+            fill.color = plate
+            c.drawRoundRect(bounds, radius, radius, fill)
+            SfSymbols.drawText(c, assets, key.hint, bounds, 20f, ink)
         }
     }
 }

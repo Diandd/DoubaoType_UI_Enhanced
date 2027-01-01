@@ -1,6 +1,7 @@
 package io.github.diandd.douimehook.ui
 
 import io.github.diandd.douimehook.wetype.hook.emojiRow
+import io.github.diandd.douimehook.wetype.settings.SwipeLayout
 
 /** Geometry is in a 360-unit keyboard, scaled with the actual preview width. */
 internal object KeyboardSample {
@@ -30,15 +31,15 @@ internal object KeyboardSample {
         val hide = WIDTH - logo
     }
 
-    data class Key(val title: String, val x: Float, val y: Float, val width: Float, val hint: String = "")
+    data class Key(val title: String, val x: Float, val y: Float, val width: Float, val hint: String = "", val span: Int = 1)
 
-    fun height(rows: Int) = BAR + rows * STEP + 4f
+    fun height(rows: Int, keyHeight: Float = HEIGHT) = BAR + rows * (STEP + keyHeight - HEIGHT) + 4f
 
     // Reserve room for the heading, tabs and controls in the actual host window.
-    fun rowsFor(keyboardWidth: Float, windowHeight: Float): Int {
+    fun rowsFor(keyboardWidth: Float, windowHeight: Float, keyHeight: Float = HEIGHT): Int {
         if (keyboardWidth <= 0f) return 0
         val budget = minOf(windowHeight * .40f, windowHeight - 300f) - 20f
-        return (4 downTo 1).firstOrNull { height(it) * keyboardWidth / WIDTH <= budget } ?: 0
+        return (4 downTo 1).firstOrNull { height(it, keyHeight) * keyboardWidth / WIDTH <= budget } ?: 0
     }
 
     // Both sliders use the same origin, with independent offsets for the pill and the pinyin text.
@@ -64,6 +65,39 @@ internal object KeyboardSample {
         return listOf(first, second, "0", ".", "arrow.up").mapIndexed { index, title ->
             val width = if (index == 0 || index == 4) side else middle
             Key(title, x, 0f, width).also { x += width + gap }
+        }
+    }
+
+    fun grid(layout: SwipeLayout, backLeft: Boolean, emoji: Boolean): List<Key> = buildList {
+        val digits = layout == SwipeLayout.NUMBERS
+        val columns = numberPadRow(digits && backLeft, "#+=")
+        fun cell(row: Int, col: Int, title: String, span: Int = 1, hint: String = "") {
+            val key = columns[col]
+            add(key.copy(title = title, y = BAR + STEP * row, span = span, hint = hint))
+        }
+        cell(0, 0, "rail", 3)
+        for (row in 0..2) {
+            for (col in 0..2) {
+                val id = row * 3 + col
+                cell(row, col + 1, layout.cells[id], hint = if (digits) "" else (id + 1).toString())
+            }
+            when (row) {
+                0 -> cell(row, 4, "delete.left")
+                1 -> cell(row, 4, if (digits) "空格" else "return")
+                else -> if (digits && emoji) cell(row, 4, "face.smiling") else cell(row, 4, "arrow.up", 2)
+            }
+        }
+        if (digits) {
+            for (i in 0..3) cell(3, i, columns[i].title)
+            if (emoji) cell(3, 4, "arrow.up")
+        } else {
+            cell(3, 0, "#+=")
+            val edge = columns[1].x
+            val side = 41f
+            cell(3, 1, "123")
+            this[lastIndex] = last().copy(width = side)
+            add(Key("", edge + side + 5.5f, BAR + 3 * STEP, columns[4].x - edge - 2 * side - 16.5f))
+            add(Key("中英", columns[4].x - 5.5f - side, BAR + 3 * STEP, side))
         }
     }
 

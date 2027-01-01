@@ -98,12 +98,25 @@ internal fun DoubaoKeyFaces.referenceHeight(key: DoubaoKeyFaces.Face, panelHeigh
     } else key.visualHeight.toFloat()
 }
 
-// The rail itself is not a key. Its 4 or 5 visible items scroll independently.
-// Match a single symbol in its own slot, leaving custom text and filters alone.
+// A single slot may also contain a pair of punctuation marks or three dots.
+// Leave syllables, URLs, the customize button and its icon to the host.
 internal fun isDoubaoRailMark(
     text: String, width: Float, height: Float, offsetX: Float, centerY: Float
-): Boolean = text.length == 1 && !text[0].isLetterOrDigit() && !text[0].isWhitespace() &&
-    width in .70f..1.25f && height in .15f..0.31f && abs(offsetX) <= .15f && centerY in 0f..1f
+): Boolean = width in .70f..1.25f && height in .15f..0.31f && abs(offsetX) <= .15f &&
+    centerY in 0f..1f && text.isNotEmpty() && text.none {
+        it.isLetterOrDigit() || it.isWhitespace() || it.isISOControl() || it.isSurrogate() || it in '\ue000'..'\uf8ff'
+    }
+
+// The host clips the top and bottom of the list *after* laying out the
+// items. Center the ink between the divider and the visible cap edge.
+// Fade out the correction as the cell scrolls offscreen so its label can
+// move past the edge instead of sticking to it.
+internal fun doubaoRailCenter(top: Int, bottom: Int, railTop: Int, railBottom: Int): Float {
+    val center = (top + bottom) * .5f
+    val clipped = (railTop - top).coerceAtLeast(0) - (bottom - railBottom).coerceAtLeast(0)
+    val limit = minOf(center - railTop, railBottom - center).coerceAtLeast(0f)
+    return center + clipped.toFloat().coerceIn(-limit, limit) * .5f
+}
 
 // A two-row action can exceed the single-key height limit on a stretched
 // keyboard. Only accept the narrow trailing column used by the 9-key layouts.

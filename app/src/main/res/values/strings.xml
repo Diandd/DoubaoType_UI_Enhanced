@@ -12,12 +12,11 @@
     <string name="settings_alpha_label">Opacity</string>
     <string name="settings_blur_label">Blur strength</string>
     <string name="settings_preview_label">Preview</string>
-    <string name="settings_save">Save changes</string>
     <string name="settings_reset">Restore defaults</string>
     <string name="settings_restart">Restart Doubao</string>
-    <string name="settings_saved">Light and dark settings saved</string>
+    <string name="settings_undo_change">Undo last change</string>
     <string name="settings_save_failed">Could not save settings</string>
-    <string name="settings_invalid_color">Invalid color format. Please use #RRGGBB.</string>
+    <string name="settings_invalid_color">Invalid color format. Please use #RRGGBB</string>
     <string name="settings_root_required">Root permission is required</string>
     <string name="settings_restart_done">Doubao restarted</string>
     <string name="settings_restart_failed">Failed to restart Doubao</string>
@@ -29,29 +28,27 @@
     <string name="settings_section_actions">Actions</string>
 
     <string name="settings_alpha_hint">0-255 opacity</string>
-    <string name="settings_color_helper">Supports #RRGGBB. Use the slider above to adjust opacity.</string>
-    <string name="settings_preview_hint">Preview the current background effect in real time.</string>
+    <string name="settings_color_helper">Supports #RRGGBB. Use the slider above to adjust opacity</string>
+    <string name="settings_preview_hint">Preview the current background effect in real time</string>
     <string name="settings_alpha_summary">Current opacity %1$d / 255</string>
     <string name="settings_blur_summary">Current blur strength %1$d / 100</string>
     <string name="settings_corner_summary">Current corner radius %1$d / 100</string>
-    <string name="settings_save_summary">Write the current configuration to the module immediately</string>
     <string name="settings_reset_summary">Restore the default color, blur, and corner settings</string>
-    <string name="settings_restart_summary">Restart the input method after saving to apply changes</string>
     <string name="settings_mode_summary_light">Currently editing the light mode effect</string>
     <string name="settings_mode_summary_dark">Currently editing the dark mode effect</string>
     <string name="settings_preview_summary">Preview the current color, opacity, and corner effect in real time</string>
 
     <string name="settings_group_appearance">Appearance</string>
     <string name="settings_edge_highlight_title">Enable edge highlight effect</string>
-    <string name="settings_edge_highlight_desc">When disabled, only the blur and base tint remain, without drawing the edge highlight.</string>
+    <string name="settings_edge_highlight_desc">Highlight the edges of the keyboard</string>
     <string name="settings_edge_highlight_intensity_title">Highlight intensity</string>
     <string name="settings_group_color">Color</string>
     <string name="settings_group_actions">Actions</string>
     <string name="settings_group_other">Shared settings</string>
 
     <string name="settings_hide_launcher_icon_title">Hide launcher icon</string>
-    <string name="settings_hide_launcher_icon_desc">Applies immediately. Open settings from LSPosed or enter *#*#%1$s#*#* in the dialer. On MIUI/HyperOS, allow this module to open windows in the background to use the dialer shortcut.</string>
-    <string name="settings_launcher_icon_failed">Could not access the launcher icon setting. Please reopen this page and try again.</string>
+    <string name="settings_hide_launcher_icon_desc">Open settings from LSPosed or dial *#*#%1$s#*#*. On MIUI and HyperOS, allow background windows for the dialer shortcut</string>
+    <string name="settings_launcher_icon_failed">Could not access the launcher icon. Reopen settings and try again</string>
 
     <string name="settings_preview_mode_light">Light mode</string>
     <string name="settings_preview_mode_dark">Dark mode</string>
@@ -62,17 +59,17 @@
     <string name="settings_number_order_default">Number pad bottom row, Symbols, Back, zero, decimal point, Enter</string>
     <string name="settings_number_order_left">Number pad bottom row, Back, Symbols, zero, decimal point, Enter</string>
     <string name="settings_number_pad_first">Numeric keypad mode</string>
-    <string name="settings_number_pad_first_desc">Open the number pad with 123 when the number and symbol keys are merged.</string>
+    <string name="settings_number_pad_first_desc">Tap 123 to open the number pad when numbers and symbols share a key</string>
     <string name="settings_number_back_left">Back on the left</string>
-    <string name="settings_number_back_left_desc">Put Back in the bottom left and Symbols next to 0 on the number pad.</string>
+    <string name="settings_number_back_left_desc">Put Back in the bottom left and Symbols next to 0 on the number pad</string>
     <string name="settings_emoji_key">Emoji key</string>
-    <string name="settings_emoji_key_desc">Show emoji next to 123 and below Space on the number pad. Tap Back at the bottom left to return. If the separate symbols key does not fit, open symbols from the number pad.</string>
+    <string name="settings_emoji_key_desc">Show the emoji key next to 123 and below Space on the number pad. On narrow layouts, find symbols on the number pad</string>
     <string name="settings_undo_deletes">Swipe down to undo deletion</string>
-    <string name="settings_undo_deletes_desc">Within 10 seconds of deleting, swipe down on Backspace to restore text. Kept temporarily in this field only. Disabled in password fields.</string>
+    <string name="settings_undo_deletes_desc">Swipe down on Backspace within 10 seconds to restore deleted text</string>
     <string name="settings_swipe_delete">Slide to delete and restore</string>
-    <string name="settings_swipe_delete_desc">Slide left from Backspace to delete one character at a time. Slide back before lifting your finger to restore. Disabled in password fields.</string>
+    <string name="settings_swipe_delete_desc">Slide left on Backspace to delete one character at a time. Slide back before lifting to restore</string>
     <string name="settings_apple_key_sounds">Apple-style key sounds</string>
-    <string name="settings_apple_key_sounds_desc">Use WeType sounds with Doubao’s key sound switch and volume.</string>
+    <string name="settings_apple_key_sounds_desc">Use WeType sounds with Doubao’s key sound switch and volume</string>
     <string name="settings_key_corner_title">Key corner radius</string>
     <string name="settings_alpha_title">Background opacity</string>
     <string name="settings_key_opacity_title">Key opacity</string>
@@ -81,30 +78,28 @@
     <string name="settings_custom_color">Custom background color</string>
     <string name="settings_appearance_color_group_summary">%1$d mapped entries · default %2$s</string>
     <string name="settings_appearance_color_input_label">Group color</string>
-    <string name="settings_module_color_summary">Custom SVG only · default %1$s</string>
+    <string name="settings_module_color_summary">Custom SVG · default %1$s</string>
     <string name="settings_icon_scale_title">Custom SVG size</string>
     <string name="settings_icon_shape_title">Custom icon shape</string>
-    <string name="settings_icon_shape_desc">Leave blank to keep the native Doubao icon and colors. Paste SVG paths, one per line, or a full SVG document.</string>
+    <string name="settings_icon_shape_desc">Leave blank to keep the native Doubao icon and colors. Paste SVG paths, one per line, or a full SVG document</string>
     <string name="settings_icon_shape_label">SVG path data</string>
     <string name="settings_icon_shape_import">Import from SVG file</string>
     <string name="settings_icon_shape_reset">Reset icon</string>
     <string name="settings_icon_shape_import_empty">No path element found in the selected file</string>
+    <string name="settings_icon_shape_invalid">Invalid SVG. Your previous icon is unchanged</string>
     <string name="settings_icon_shape_imported">Imported %1$d path(s)</string>
     <string name="settings_light_key_color_title">Light mode key color</string>
     <string name="settings_dark_key_color_title">Dark mode key color</string>
     <string name="settings_key_color_group_summary">Use the slider below to adjust opacity · %1$d / 255 opacity · %2$d mapped entries</string>
     <string name="settings_key_color_input_label">Key color</string>
     <string name="settings_candidate_corner_title">Candidate background corner</string>
-    <string name="settings_candidate_corner_desc">Edit the first candidate background corner radius.</string>
+    <string name="settings_candidate_corner_desc">Edit the first candidate background corner radius</string>
     <string name="settings_candidate_background_left_margin_title">First candidate left margin</string>
-    <string name="settings_candidate_background_left_margin_desc">Edit the left outer margin of the first candidate background.</string>
+    <string name="settings_candidate_background_left_margin_desc">Edit the left outer margin of the first candidate background</string>
     <string name="settings_candidate_pinyin_margin_title">Candidate pinyin left margin</string>
-    <string name="settings_candidate_pinyin_margin_desc">Edit the left padding of the pinyin area.</string>
+    <string name="settings_candidate_pinyin_margin_desc">Edit the left padding of the pinyin area</string>
 
-    <string name="settings_save_title">Save settings</string>
-    <string name="settings_save_desc">Save the light and dark appearance settings together</string>
     <string name="settings_reset_title">Reset current appearance</string>
-    <string name="settings_reset_desc">Restore this mode to its defaults. Tap Save to apply.</string>
     <string name="settings_restart_title">Restart Doubao</string>
     <string name="settings_restart_desc">Restart the input method to apply changes</string>
     <string name="settings_common">General</string>
@@ -119,26 +114,26 @@
     <string name="settings_module">Module</string>
     <string name="settings_module_status">Module status</string>
     <string name="settings_reset_shared">Reset shared appearance</string>
-    <string name="settings_reset_shared_desc">Reset corners, spacing, material and icon shape in both modes.</string>
+    <string name="settings_reset_shared_desc">Reset corners, spacing, material and icon shape in both modes</string>
     <string name="settings_reset_palette">Reset current palette</string>
     <string name="settings_preview_palette">Edit palette</string>
-    <string name="settings_reset_light_desc">Reset colors, blur and opacity for light mode only.</string>
-    <string name="settings_reset_dark_desc">Reset colors, blur and opacity for dark mode only.</string>
+    <string name="settings_reset_light_desc">Reset light mode colors, blur and opacity</string>
+    <string name="settings_reset_dark_desc">Reset dark mode colors, blur and opacity</string>
     <string name="settings_preview_speak">Tap to talk</string>
     <string name="settings_preview_toolbar">Toolbar preview</string>
-    <string name="settings_reset_done">Reset. Tap Save to apply.</string>
-    <string name="settings_common_hint">Changes here apply to both light and dark modes.</string>
+    <string name="settings_reset_done">Settings reset</string>
+    <string name="settings_common_hint">Changes here apply to both light and dark modes</string>
     <string name="settings_theme_export">Export settings to clipboard</string>
     <string name="settings_theme_import_confirm">Import</string>
     <string name="settings_theme_import">Import settings</string>
-    <string name="settings_theme_summary">Replace light and dark appearances, key actions and key sounds. Older settings only replace appearance.</string>
+    <string name="settings_theme_summary">Import both appearances, key actions, swipe-down shortcuts and sounds</string>
     <string name="settings_theme_input">Paste JSON here</string>
     <string name="settings_theme_copied">Settings copied to the clipboard</string>
-    <string name="settings_theme_export_failed">Check the settings and icons for both appearances.</string>
-    <string name="settings_theme_copy_failed">Could not copy settings. Try again.</string>
-    <string name="settings_theme_too_large">Settings are too large. Simplify the custom icon and try again.</string>
-    <string name="settings_theme_unsupported">This settings version is not supported. Check your module version.</string>
-    <string name="settings_theme_invalid">Check that the JSON is complete and the values are valid.</string>
+    <string name="settings_theme_export_failed">Check the settings and icons for both appearances</string>
+    <string name="settings_theme_copy_failed">Could not copy settings. Try again</string>
+    <string name="settings_theme_too_large">Settings are too large. Simplify the custom icon and try again</string>
+    <string name="settings_theme_unsupported">This settings version is not supported. Check your module version</string>
+    <string name="settings_theme_invalid">Check that the JSON is complete and the values are valid</string>
     <string name="settings_theme_imported">Settings imported</string>
     <string name="settings_visit_github_title">Visit GitHub</string>
     <string name="settings_module_active_tag">Active</string>
@@ -147,36 +142,35 @@
     <string name="settings_color_dialog_title">Choose color</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_confirm">Confirm</string>
-    <string name="settings_reset_toast">Current appearance reset. Tap Save to apply.</string>
     <string name="activation_required_title">Module is not active / scope not restarted</string>
-    <string name="activation_required_summary">Make sure this module is enabled in LSPosed, restart the scope, and confirm you can already see the Doubao visual effect. Then reopen this launcher entry to enter the embedded Doubao settings page.</string>
-    <string name="activation_detecting_summary">Waiting for a fresh Doubao activation signal.</string>
-    <string name="activation_probe_summary">Refer to the above prompts for operation.</string>
+    <string name="activation_required_summary">Enable the module in LSPosed, restart Doubao IME and reopen settings</string>
+    <string name="activation_detecting_summary">Checking the module status in Doubao IME</string>
+    <string name="activation_probe_summary">Tap the field to open Doubao IME</string>
     <string name="activation_probe_label">Tap to open Doubao</string>
     <string name="activation_active_title">Module is active</string>
-    <string name="activation_active_summary">Tap the button below to enter the embedded Doubao settings page.</string>
+    <string name="activation_active_summary">Tap the button below to enter the embedded Doubao settings page</string>
     <string name="activation_open_embedded_settings">Open Doubao settings</string>
     <string name="settings_hyper_material_title">Use HyperOS 4 advanced keyboard material</string>
-    <string name="settings_hyper_material_desc">Use the same tint, blur, shadow and highlights as XiaoAI IME. Keeps custom background corners; overrides background color, blur and highlight settings.</string>
-    <string name="settings_hyper_material_unavailable">Requires supported system material APIs and system advanced visual effects to be enabled.</string>
+    <string name="settings_hyper_material_desc">Use the XiaoAI keyboard material with your corner radius</string>
+    <string name="settings_hyper_material_unavailable">Requires supported system material APIs and system advanced visual effects to be enabled</string>
     <string name="settings_hyper_material_preview">Material</string>
     <string name="settings_coloros_material_title">Use ColorOS keyboard effects</string>
-    <string name="settings_coloros_material_desc">Follows system Visual Blur and Flowing Outline settings. With Visual Blur enabled, Global Search uses the dark blur material.</string>
-    <string name="settings_coloros_material_unavailable">Enable Visual Blur or Flowing Outline in ColorOS settings.</string>
+    <string name="settings_coloros_material_desc">Follow system Visual Blur and Flowing Outline settings</string>
+    <string name="settings_coloros_material_unavailable">Enable Visual Blur or Flowing Outline in ColorOS settings</string>
     <string name="settings_glass_params">Glass effect parameters</string>
-    <string name="settings_glass_params_desc">42 finite numbers, separated by commas; keeps the native parameter order and units.</string>
+    <string name="settings_glass_params_desc">Enter 42 comma-separated values in the original order</string>
     <string name="settings_glass_blur">Glass blur radii</string>
-    <string name="settings_glass_blur_desc">Small radius, large radius in px; two integers from 0 to 400.</string>
+    <string name="settings_glass_blur_desc">Enter the small and large radii in pixels as integers from 0 to 400</string>
     <string name="settings_glass_bloom">Glass highlight parameters</string>
-    <string name="settings_glass_bloom_desc">12–16 finite numbers, separated by commas; keeps the native parameter order and units.</string>
+    <string name="settings_glass_bloom_desc">Enter 12 to 16 comma-separated values in the original order</string>
     <string name="settings_glass_type">Material type</string>
-    <string name="settings_glass_type_desc">0 selects the blur path; 1 selects the glass path. Glass also needs a valid parameter array.</string>
-    <string name="settings_glass_unavailable">System liquid glass requires bionic material support and enabled system visual effects.</string>
+    <string name="settings_glass_type_desc">Use 0 for blur or 1 for glass</string>
+    <string name="settings_glass_unavailable">System liquid glass requires bionic material support and enabled system visual effects</string>
     <string name="settings_glass_default">Empty = no override</string>
     <string name="settings_glass_reset">Reset glass overrides</string>
-    <string name="settings_glass_invalid">Invalid parameter format or range. Check the instructions above.</string>
+    <string name="settings_glass_invalid">Invalid parameter format or range. Check the instructions above</string>
     <string name="settings_glass_custom">Use system liquid glass</string>
-    <string name="settings_glass_custom_desc">Uses the background color and opacity saved for the current mode in Colors.</string>
+    <string name="settings_glass_custom_desc">Use the background color and opacity for the current mode</string>
     <string name="settings_glass_light_angle">Light angle</string>
     <string name="settings_glass_light_intensity">Light intensity</string>
     <string name="settings_glass_refraction">Refraction · IOR</string>
@@ -190,21 +184,19 @@
     <string name="settings_glass_frost_large">Large radius</string>
     <string name="settings_glass_expand">Expand</string>
     <string name="settings_glass_collapse">Collapse</string>
-    <string name="settings_glass_raw_summary">Sliders and raw values share the same glass, frost, and highlight parameters.</string>
+    <string name="settings_glass_raw_summary">Sliders and raw values share the same glass, frost, and highlight parameters</string>
     <string name="settings_glass_no_override">No overrides · XiaoAI frosted material</string>
     <string name="settings_glass_raw">Raw interface values</string>
     <string name="settings_glass_edge_lighten">Edge brightening</string>
     <string name="settings_glass_lighten_angle">Brightening angle</string>
     <string name="settings_glass_highlight_parameter">Highlight · %1$s</string>
-    <string name="settings_glass_reset_desc">Restore the default glass, frost, and highlight parameters.</string>
-    <string name="settings_profile_invalid">%1$s: %2$s</string>
-    <string name="settings_invalid_margin">Candidate margins must be whole numbers from 0 to 64.</string>
+    <string name="settings_glass_reset_desc">Restore the default glass, frost, and highlight parameters</string>
     <string name="settings_color_hex_label">Hex color</string>
-    <string name="settings_color_hex_helper">#RRGGBB keeps the current opacity; #AARRGGBB also sets opacity.</string>
-    <string name="settings_color_hex_invalid">Enter a complete #RRGGBB or #AARRGGBB color.</string>
+    <string name="settings_color_hex_helper">#RRGGBB keeps the current opacity, #AARRGGBB sets it</string>
+    <string name="settings_color_hex_invalid">Enter a complete #RRGGBB or #AARRGGBB color</string>
     <string name="settings_color_follow_light">Follow light mode</string>
     <string name="settings_color_follow_dark">Follow dark mode</string>
-    <string name="settings_color_follow_description">Keep this color and opacity in sync with the other mode.</string>
+    <string name="settings_color_follow_description">Keep this color and opacity in sync with the other mode</string>
     <string name="settings_color_follow_summary">%1$s · %2$s</string>
     <string name="settings_wall">Base</string>
     <string name="settings_toolbar">Tools</string>
@@ -231,4 +223,61 @@
     <string name="settings_home_toolbar_desc">Custom icon, size and colors</string>
     <string name="settings_home_more_desc">Launcher icon and appearance resets</string>
     <string name="settings_reset_appearance">Reset appearance</string>
+    <string name="settings_shortcuts">Swipe-down shortcuts</string>
+    <string name="settings_home_shortcuts_desc">Set swipe actions by keyboard layout</string>
+    <string name="settings_shortcuts_enabled">Enable swipe-down shortcuts</string>
+    <string name="settings_shortcuts_desc">Swipe down and release to run, or slide back to cancel</string>
+    <string name="settings_wide_nine">Wide nine-key layout</string>
+    <string name="settings_wide_nine_desc">Choose the nine-key layout in landscape and on wide portrait screens</string>
+    <string-array name="settings_wide_nine_modes">
+        <item>Doubao default</item>
+        <item>Split</item>
+        <item>Full width</item>
+    </string-array>
+    <string name="settings_shortcut_layout">Keyboard type</string>
+    <string name="settings_shortcut_layout_desc">Set shortcuts separately for each keyboard</string>
+    <string-array name="settings_shortcut_layouts">
+        <item>QWERTY</item>
+        <item>Pinyin 9-key</item>
+        <item>Number pad</item>
+        <item>Wubi</item>
+        <item>Stroke</item>
+    </string-array>
+    <string name="settings_shortcuts_mode">Key hints</string>
+    <string name="settings_shortcuts_auto">Show an underline when the keys are too short</string>
+    <string-array name="settings_shortcuts_modes">
+        <item>Auto</item>
+        <item>Icon</item>
+        <item>Text</item>
+        <item>Underline</item>
+        <item>Hide</item>
+    </string-array>
+    <string name="settings_shortcuts_tip">Tap a key to customize it. Swipe down to try it</string>
+    <string name="settings_shortcuts_preview">Preview</string>
+    <string name="settings_shortcuts_symbols">Show upper symbols</string>
+    <string name="settings_shortcuts_height">Key height</string>
+    <string name="settings_shortcuts_title">Swipe down on %1$s</string>
+    <string name="settings_shortcuts_none">Unassigned</string>
+    <string name="settings_shortcuts_text">Text or symbol (up to 32 characters)</string>
+    <string name="settings_shortcuts_actions">Actions</string>
+    <string name="settings_shortcuts_custom">Custom text</string>
+    <string name="settings_shortcuts_edit_group">Editing</string>
+    <string name="settings_shortcuts_cursor_group">Cursor</string>
+    <string name="settings_shortcuts_open_group">Panels</string>
+    <string name="settings_shortcuts_custom_tip">Swipe down on %1$s to insert this text</string>
+    <string name="settings_shortcuts_colors">Underline colors</string>
+    <string name="settings_shortcuts_colors_desc">Choose a color for each available action</string>
+    <string name="settings_shortcuts_colors_off">Off</string>
+    <string name="settings_shortcuts_colors_enabled">Highlight available actions</string>
+    <string name="settings_shortcuts_colors_help">Highlight the underline when the action is available</string>
+    <string name="settings_shortcuts_colors_preview">Preview of enabled underline colors</string>
+    <string name="settings_shortcuts_colors_group">Tap an action to edit its color</string>
+    <string name="settings_shortcuts_colors_reset">Restore suggested colors</string>
+    <string name="settings_shortcuts_select_state">When the field has text</string>
+    <string name="settings_shortcuts_selection_state">When text is selected</string>
+    <string name="settings_shortcuts_paste_state">When the clipboard has content</string>
+    <string name="settings_shortcuts_undo_state">After editing</string>
+    <string name="settings_shortcuts_redo_state">After undoing an edit</string>
+    <string name="settings_shortcuts_assigned">Assigned keys</string>
+    <string name="settings_shortcuts_edit">Edit swipe action for %1$s</string>
 </resources>

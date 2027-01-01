@@ -45,6 +45,13 @@ object WeTypeSettings {
     private const val KEY_EMOJI = "emoji_key"
     private const val KEY_UNDO_DELETES = "undo_deletes"
     private const val KEY_SWIPE_DELETE = "swipe_delete"
+    private const val KEY_WIDE_NINE = "wide_nine_mode"
+    private const val KEY_DOWN_ENABLED = "letter_swipe_enabled"
+    private const val KEY_DOWN_MODE = "letter_swipe_hint"
+    private const val KEY_DOWN_HIGHLIGHT = "letter_swipe_highlight"
+    private const val KEY_DOWN_PALETTE = "letter_swipe_palette_version"
+    private const val KEY_DOWN_ACCENT = "letter_swipe_accent_"
+    private const val KEY_DOWN_PREFIX = "letter_swipe_key_"
     private const val DEFAULT_UNDO_DELETES = true
     private const val DEFAULT_SWIPE_DELETE = true
     private const val KEY_TOOLBAR_ICON_BG_OPACITY = "toolbar_icon_bg_opacity"
@@ -119,7 +126,9 @@ object WeTypeSettings {
         val numberBackLeft: Boolean = false,
         val emojiKey: Boolean = false,
         val undoDeletes: Boolean = DEFAULT_UNDO_DELETES,
-        val swipeDelete: Boolean = DEFAULT_SWIPE_DELETE
+        val swipeDelete: Boolean = DEFAULT_SWIPE_DELETE,
+        val shortcuts: SwipeShortcuts = SwipeShortcuts(),
+        val wideNine: WideNineMode = WideNineMode.DEFAULT
     ) {
         // Stable map identities keep the resource-color cache valid across draw calls.
         private val resolvedLight by lazy { resolveProfile(light, dark, isDark = false) }
@@ -413,6 +422,23 @@ object WeTypeSettings {
         put(KEY_EMOJI, emojiKey)
         put(KEY_UNDO_DELETES, undoDeletes)
         put(KEY_SWIPE_DELETE, swipeDelete)
+        put(KEY_WIDE_NINE, wideNine.name)
+        put(KEY_DOWN_ENABLED, shortcuts.enabled)
+        put(KEY_DOWN_MODE, shortcuts.mode.name)
+        put(KEY_DOWN_HIGHLIGHT, shortcuts.highlight)
+        put(KEY_DOWN_PALETTE, 2)
+        for ((action, accent) in shortcuts.accents) {
+            val id = KEY_DOWN_ACCENT + action.name
+            put(id, accent.enabled)
+            put(id + "_light", accent.light)
+            put(id + "_dark", accent.dark)
+        }
+        // Explicit empty values remove old assignments, including the eight defaults.
+        for (layout in SwipeLayout.entries) {
+            val prefix = swipePrefix(layout)
+            val bindings = shortcuts.bindingsFor(layout)
+            for (key in layout.keys) put(prefix + key, bindings[key]?.encode().orEmpty())
+        }
         fun writeProfile(prefix: String, profile: Snapshot) {
             val snapshot = profile
             fun putValue(key: String, value: Any) { put(prefix + key, value) }
@@ -452,6 +478,21 @@ object WeTypeSettings {
         writeProfile(DARK_PROFILE_PREFIX, profiles.dark)
     }
 
+    // The first palette was saved even when the user never opened the color editor.
+    // Upgrade exact defaults per mode only. Explicit JSON imports and later edits
+    // are written with the new marker, even if they reuse one of these colors.
+    private val firstSwipePalette = mapOf(
+        SwipeAction.SELECT_ALL to SwipeAccent(0xff058baf.toInt(), 0xff52cce9.toInt()),
+        SwipeAction.CUT to SwipeAccent(0xffdb484c.toInt(), 0xffff787a.toInt()),
+        SwipeAction.COPY to SwipeAccent(0xff008b68.toInt(), 0xff49d5a6.toInt()),
+        SwipeAction.PASTE to SwipeAccent(0xff3976ed.toInt(), 0xff78a6ff.toInt()),
+        SwipeAction.UNDO to SwipeAccent(0xffc36b00.toInt(), 0xffffb653.toInt()),
+        SwipeAction.REDO to SwipeAccent(0xff8652ce.toInt(), 0xffc19aff.toInt())
+    )
+
+    private fun swipePrefix(layout: SwipeLayout) =
+        if (layout == SwipeLayout.LETTERS) KEY_DOWN_PREFIX else KEY_DOWN_PREFIX + layout.name + "_"
+
     internal fun Map<String, Any>.toProfiles(): Profiles {
         // The keyboard can be opened before the first :Setting launch.
         val inherited = inheritedAccents(this)
@@ -471,7 +512,37 @@ object WeTypeSettings {
             numberBackLeft = getBoolean(KEY_BACK_LEFT, false),
             emojiKey = getBoolean(KEY_EMOJI, false),
             undoDeletes = getBoolean(KEY_UNDO_DELETES, DEFAULT_UNDO_DELETES),
-            swipeDelete = getBoolean(KEY_SWIPE_DELETE, DEFAULT_SWIPE_DELETE)
+            swipeDelete = getBoolean(KEY_SWIPE_DELETE, DEFAULT_SWIPE_DELETE),
+            wideNine = WideNineMode.entries.find { it.name == this[KEY_WIDE_NINE] } ?: WideNineMode.DEFAULT,
+            shortcuts = if (KEY_DOWN_MODE !in this) SwipeShortcuts() else runCatching {
+                fun readKeys(layout: SwipeLayout): Map<Char, SwipeBinding> {
+                    val prefix = swipePrefix(layout)
+                    if (layout != SwipeLayout.LETTERS && layout.keys.none { prefix + it in this }) {
+                        return SwipeShortcuts.defaultLayouts.getValue(layout)
+                    }
+                    return layout.keys.mapNotNull { key ->
+                        getString(prefix + key, "").takeIf(String::isNotEmpty)?.let { key to SwipeBinding.decode(it) }
+                    }.toMap()
+                }
+                SwipeShortcuts(
+                    enabled = getBoolean(KEY_DOWN_ENABLED, false),
+                    mode = SwipeHint.valueOf(getString(KEY_DOWN_MODE, "AUTO")),
+                    bindings = readKeys(SwipeLayout.LETTERS),
+                    layouts = SwipeLayout.additional.associateWith(::readKeys),
+                    highlight = getBoolean(KEY_DOWN_HIGHLIGHT, true),
+                    accents = SwipeAccent.defaults.mapValues { (action, default) ->
+                        val id = KEY_DOWN_ACCENT + action.name
+                        val old = if (getInt(KEY_DOWN_PALETTE, 1) < 2) firstSwipePalette[action] else null
+                        fun color(suffix: String, previous: Int?, fallback: Int) =
+                            getInt(id + suffix, fallback).takeUnless { it == previous } ?: fallback
+                        SwipeAccent(
+                            color("_light", old?.light, default.light),
+                            color("_dark", old?.dark, default.dark),
+                            getBoolean(id, true)
+                        )
+                    }
+                )
+            }.getOrElse { SwipeShortcuts() }
         ).normalized()
         fun migrateCandidateColor(isDark: Boolean): Snapshot {
             val profile = if (isDark) profiles.dark else profiles.light

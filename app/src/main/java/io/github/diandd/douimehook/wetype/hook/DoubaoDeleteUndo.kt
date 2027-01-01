@@ -162,6 +162,9 @@ internal object DoubaoDeleteUndo {
         val what = event.actionMasked
         if (what == MotionEvent.ACTION_DOWN) {
             val key = keys.hit(event.x, event.y)
+            // Native backspace can skip the Java editor wrapper. A request alone
+            // does not light Undo: the editor must also move the cursor back.
+            if (key?.caption == KeyCaption.DELETE) SwipeEditor.expect(SwipeAvailability.Edit.BACKSPACE)
             if (key?.caption != KeyCaption.DELETE || !enabled()) clear()
             else runCatching { begin(view, key, actions, event) }.onFailure { clear() }
             return false
@@ -266,13 +269,16 @@ internal object DoubaoDeleteUndo {
         val current = sample() ?: return false
         if (!matches(current)) return false
         val input = connection?.get() ?: return false
-        if (!current.englishComposition) return edit(input)
-        val batch = input.beginBatchEdit()
-        try {
-            return input.finishComposingText() && edit(input)
-        } finally {
-            if (batch) input.endBatchEdit()
+        val changed = if (!current.englishComposition) edit(input) else {
+            val batch = input.beginBatchEdit()
+            try {
+                input.finishComposingText() && edit(input)
+            } finally {
+                if (batch) input.endBatchEdit()
+            }
         }
+        if (changed) SwipeEditor.expect(SwipeAvailability.Edit.WRITE)
+        return changed
     }
 
     private fun awaitEdit() {

@@ -3,6 +3,7 @@ package io.github.diandd.douimehook.wetype.hook
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
 import android.view.MotionEvent
+import io.github.diandd.douimehook.wetype.settings.SwipeLayout
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import io.github.diandd.douimehook.xposed.loadClassOrNull
@@ -47,9 +48,18 @@ internal class DoubaoActions private constructor(private val jni: Class<*>, boar
     // hasPreedit only checks the editor's composing span. With pinyin in
     // the candidate bar, the engine owns the pending input instead.
     fun composing() = preedit.invoke(null) == true || typing?.invoke(current()) == true
+    fun swipeLayout() = SwipeLayout.fromHost(constants.getOrNull(type.invoke(current()) as Int))
+
+    fun openPanel(key: String) {
+        function.invoke(null, jni.getField(key).getInt(null))
+    }
+
     fun englishKeyboard() = constants.getOrNull(type.invoke(current()) as Int) == "kEnglish26"
 
     fun secure() = password.get(null) == true
+
+    // A collapsed selection at offset zero does not imply an empty field.
+    fun hasText() = runCatching { empty.invoke(current()) == false }.getOrDefault(false)
 
     fun board(): DoubaoBoard = when (constants.getOrNull(type.invoke(current()) as Int)) {
         "kPinyin26", "kEnglish26", "kWubi" -> DoubaoBoard.ALPHABET
