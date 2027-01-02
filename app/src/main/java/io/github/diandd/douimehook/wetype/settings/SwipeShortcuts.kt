@@ -50,6 +50,8 @@ enum class SwipeHint { AUTO, ICON, TEXT, LINE, HIDDEN }
 
 enum class SwipeAction(val zh: String, val en: String, val shortZh: String = zh, val shortEn: String = en) {
     SELECT_ALL("全选", "Select all", shortEn = "All"),
+    // Derived at runtime. Both scopes share a key, but have separate labels, icons and accents.
+    CUT_ALL("全剪切", "Cut all"), COPY_ALL("全复制", "Copy all"),
     CUT("剪切", "Cut"), COPY("复制", "Copy"), PASTE("粘贴", "Paste"),
     UNDO("撤销", "Undo"), REDO("重做", "Redo"),
     CLIPBOARD("剪贴板", "Clipboard", shortEn = "Clip"),
@@ -58,6 +60,7 @@ enum class SwipeAction(val zh: String, val en: String, val shortZh: String = zh,
     END("移至行尾", "Line end", "行尾", "End"),
     TEXT("自定义文字", "Custom text", "文字", "Text");
 
+    val wholeField get() = this == CUT_ALL || this == COPY_ALL
     fun title(chinese: Boolean) = if (chinese) zh else en
 }
 
@@ -77,15 +80,28 @@ data class SwipeBinding(val action: SwipeAction, val text: String = "") : Serial
 
     fun prompt(chinese: Boolean) = text.ifEmpty { action.title(chinese) }
 
+    fun forWholeField(): SwipeBinding = when (action) {
+        SwipeAction.CUT -> cutAll
+        SwipeAction.COPY -> copyAll
+        else -> this
+    }
+
     companion object {
+        private val cutAll = SwipeBinding(SwipeAction.CUT_ALL)
+        private val copyAll = SwipeBinding(SwipeAction.COPY_ALL)
+
         const val MAX_LENGTH = 32
         fun validText(text: String): Boolean = text.length in 1..MAX_LENGTH && text.isNotBlank() &&
             text.none { it.isISOControl() || it == '\uffff' || it == '\ufffe' } &&
             text.toByteArray(Charsets.UTF_8).toString(Charsets.UTF_8) == text
 
-        fun decode(s: String): SwipeBinding = if (s.startsWith("TEXT:")) {
-            SwipeBinding(SwipeAction.TEXT, s.substringAfter(':'))
-        } else SwipeBinding(SwipeAction.valueOf(s))
+        fun decode(s: String): SwipeBinding = when {
+            s.startsWith("TEXT:") -> SwipeBinding(SwipeAction.TEXT, s.substringAfter(':'))
+            // Older preferences and theme exports allowed binding these separately.
+            s == "CUT_ALL" -> SwipeBinding(SwipeAction.CUT)
+            s == "COPY_ALL" -> SwipeBinding(SwipeAction.COPY)
+            else -> SwipeBinding(SwipeAction.valueOf(s))
+        }
     }
 }
 
@@ -99,12 +115,23 @@ data class SwipeAccent(val light: Int, val dark: Int, val enabled: Boolean = tru
 
         val defaults = mapOf(
             SwipeAction.SELECT_ALL to SwipeAccent(ACTIVE_BLUE, ACTIVE_BLUE),
+            SwipeAction.CUT_ALL to SwipeAccent(ACTIVE_BLUE, ACTIVE_BLUE),
+            SwipeAction.COPY_ALL to SwipeAccent(ACTIVE_BLUE, ACTIVE_BLUE),
             SwipeAction.CUT to SwipeAccent(ACTIVE_GREEN, ACTIVE_GREEN),
             SwipeAction.COPY to SwipeAccent(ACTIVE_GREEN, ACTIVE_GREEN),
             SwipeAction.PASTE to SwipeAccent(ACTIVE_GREEN, ACTIVE_GREEN),
             SwipeAction.UNDO to SwipeAccent(ACTIVE_BLUE, ACTIVE_BLUE),
             SwipeAction.REDO to SwipeAccent(ACTIVE_BLUE, ACTIVE_BLUE)
         )
+
+        // Before the two scopes shared a key, both used green. Retain custom colors per theme.
+        fun upgradeWholeField(action: SwipeAction, accent: SwipeAccent): SwipeAccent {
+            if (!action.wholeField) return accent
+            return accent.copy(
+                light = if (accent.light == ACTIVE_GREEN) ACTIVE_BLUE else accent.light,
+                dark = if (accent.dark == ACTIVE_GREEN) ACTIVE_BLUE else accent.dark
+            )
+        }
     }
 }
 
@@ -114,7 +141,8 @@ data class SwipeShortcuts(
     val bindings: Map<Char, SwipeBinding> = defaults,
     val highlight: Boolean = true,
     val accents: Map<SwipeAction, SwipeAccent> = SwipeAccent.defaults,
-    val layouts: Map<SwipeLayout, Map<Char, SwipeBinding>> = defaultLayouts
+    val layouts: Map<SwipeLayout, Map<Char, SwipeBinding>> = defaultLayouts,
+    val smartCutCopy: Boolean = true
 ) : Serializable {
     init {
         require(bindings.keys.all { it in 'A'..'Z' })
@@ -127,6 +155,10 @@ data class SwipeShortcuts(
         if (highlight) accents[action]?.takeIf { it.enabled }?.color(dark) else null
 
     fun bindingsFor(layout: SwipeLayout) = if (layout == SwipeLayout.LETTERS) bindings else layouts.getValue(layout)
+
+    // Resolve for display and dispatch without rewriting the user's saved binding.
+    fun resolve(binding: SwipeBinding, selected: Boolean): SwipeBinding =
+        if (smartCutCopy && !selected) binding.forWholeField() else binding
 
     fun assign(key: Char, binding: SwipeBinding?, layout: SwipeLayout = SwipeLayout.LETTERS): SwipeShortcuts {
         val old = bindingsFor(layout)

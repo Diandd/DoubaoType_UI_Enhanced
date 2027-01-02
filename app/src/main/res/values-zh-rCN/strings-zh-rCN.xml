@@ -68,6 +68,8 @@
     <string name="settings_undo_deletes_desc">退格后 10 秒内下滑删除键，恢复刚删的文字</string>
     <string name="settings_swipe_delete">左右滑动退格</string>
     <string name="settings_swipe_delete_desc">按住删除键左滑逐字删除，松手前右滑逐字恢复</string>
+    <string name="settings_return_after_paste">粘贴后自动返回键盘</string>
+    <string name="settings_return_after_paste_desc">从剪贴板粘贴整条内容或词块后返回键盘</string>
     <string name="settings_apple_key_sounds">苹果风格按键音</string>
     <string name="settings_apple_key_sounds_desc">使用微信输入法音效，开关和音量跟随豆包</string>
     <string name="settings_key_corner_title">键盘按键圆角</string>
@@ -236,7 +238,7 @@
     <string name="settings_home_appearance">键盘外观</string>
     <string name="settings_home_background_desc">背景颜色、模糊与外框</string>
     <string name="settings_home_keys_desc">配色、圆角、音效与按键功能</string>
-    <string name="settings_home_fonts_desc">字体选择、导入与候选词跟随</string>
+    <string name="settings_home_fonts_desc">字体选择、导入</string>
     <string name="settings_home_words_desc">强调色、首选词背景与间距</string>
     <string name="settings_home_toolbar_desc">自定义图标、大小与配色</string>
     <string name="settings_home_more_desc">桌面图标与外观重置</string>
@@ -245,6 +247,9 @@
     <string name="settings_home_shortcuts_desc">按键盘布局设置下滑操作</string>
     <string name="settings_shortcuts_enabled">启用下滑快捷键</string>
     <string name="settings_shortcuts_desc">下滑松手执行，滑回原键取消</string>
+    <string name="settings_shortcuts_smart_cut_copy">未选中时处理全文</string>
+    <string name="settings_shortcuts_smart_cut_copy_desc">未选中文字时，自动切换为「全剪切」或「全复制」；已选中时仅处理选区</string>
+    <string name="settings_shortcuts_whole_state">处理全文时</string>
     <string name="settings_wide_nine">宽屏九键布局</string>
     <string name="settings_wide_nine_desc">设置横屏和宽屏竖放时的九键布局</string>
     <string-array name="settings_wide_nine_modes">
@@ -272,6 +277,8 @@
     </string-array>
     <string name="settings_shortcuts_tip">点击主键设置快捷键，下滑试用</string>
     <string name="settings_shortcuts_preview">预览</string>
+    <string name="settings_shortcuts_preview_all">全文 ⇄</string>
+    <string name="settings_shortcuts_preview_selection">选区 ⇄</string>
     <string name="settings_shortcuts_symbols">显示上滑符号</string>
     <string name="settings_shortcuts_height">按键高度</string>
     <string name="settings_shortcuts_title">%1$s 键下滑</string>
@@ -292,7 +299,7 @@
     <string name="settings_shortcuts_colors_group">点击设置颜色</string>
     <string name="settings_shortcuts_colors_reset">恢复推荐配色</string>
     <string name="settings_shortcuts_select_state">输入框有文字时</string>
-    <string name="settings_shortcuts_selection_state">选中文字时</string>
+    <string name="settings_shortcuts_selection_state">选中部分文字时</string>
     <string name="settings_shortcuts_paste_state">剪贴板有内容时</string>
     <string name="settings_shortcuts_undo_state">编辑文字后</string>
     <string name="settings_shortcuts_redo_state">撤销后</string>

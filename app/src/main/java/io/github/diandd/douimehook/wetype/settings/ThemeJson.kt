@@ -14,7 +14,8 @@ import java.io.StringWriter
 /** Only export appearance and keyboard options. Device state and editor contents stay local. */
 internal object ThemeJson {
     private const val FORMAT = "douime-theme"
-    private const val VERSION = 8
+    private const val VERSION = 10
+    private const val SMART_CUT_COPY = "swipeDownSmartCutCopy"
     // Leave room for ClipData metadata and UTF-16 expansion in the clipboard transaction.
     const val MAX_CHARS = 256 * 1024
     class UnsupportedVersion : IllegalArgumentException()
@@ -36,7 +37,9 @@ internal object ThemeJson {
             json.name("emojiKey").value(profiles.emojiKey)
             json.name("undoDeletes").value(profiles.undoDeletes)
             json.name("swipeDelete").value(profiles.swipeDelete)
+            json.name("returnAfterPaste").value(profiles.returnAfterPaste)
             json.name("swipeDownEnabled").value(profiles.shortcuts.enabled)
+            json.name(SMART_CUT_COPY).value(profiles.shortcuts.smartCutCopy)
             json.name("swipeDownMode").value(profiles.shortcuts.mode.name)
             json.name("swipeDownHighlight").value(profiles.shortcuts.highlight)
             json.name("swipeDownAccents").beginObject()
@@ -125,7 +128,7 @@ internal object ThemeJson {
                 require(top.keys == fields)
                 current
             }
-            2, 3, 4, 5, 6, 7, VERSION -> {
+            in 2..VERSION -> {
                 require(top.keys == fields + "keyboard")
                 val settings = top["keyboard"] as Map<*, *>
                 val keys = setOf("appleKeySounds", "numberPadFirst", "numberBackLeft", "emojiKey", "undoDeletes")
@@ -133,6 +136,8 @@ internal object ThemeJson {
                 val swipeKeys = editKeys + setOf("swipeDownEnabled", "swipeDownMode", "swipeDownKeys")
                 val accentKeys = swipeKeys + setOf("swipeDownHighlight", "swipeDownAccents")
                 val layoutKeys = accentKeys + setOf("swipeDownLayouts", "wideNine")
+                val fontKeys = layoutKeys + setOf("keyFont", "candidateFollowsKeyFont")
+                val pasteKeys = fontKeys + "returnAfterPaste"
                 require(settings.keys == when (version) {
                     2 -> keys
                     3 -> editKeys
@@ -140,7 +145,10 @@ internal object ThemeJson {
                     5 -> accentKeys
                     6 -> layoutKeys
                     7 -> layoutKeys + "keyFont"
-                    else -> layoutKeys + setOf("keyFont", "candidateFollowsKeyFont")
+                    8 -> fontKeys
+                    9 -> pasteKeys
+                    // Earlier exports of 1.31.0.3 do not include this switch.
+                    else -> if (SMART_CUT_COPY in settings) pasteKeys + SMART_CUT_COPY else pasteKeys
                 })
                 current.copy(
                     appleKeySounds = settings["appleKeySounds"] as Boolean,
@@ -149,6 +157,7 @@ internal object ThemeJson {
                     emojiKey = settings["emojiKey"] as Boolean,
                     undoDeletes = settings["undoDeletes"] as Boolean,
                     swipeDelete = if (version == 2) current.swipeDelete else settings["swipeDelete"] as Boolean,
+                    returnAfterPaste = if (version < 9) current.returnAfterPaste else settings["returnAfterPaste"] as Boolean,
                     wideNine = if (version < 6) current.wideNine else WideNineMode.valueOf(settings["wideNine"] as String),
                     keyFont = if (version < 7) current.keyFont else current.keyFont.importValue(settings["keyFont"] as String),
                     candidateFollowsKeyFont = if (version < 8) current.candidateFollowsKeyFont
@@ -157,13 +166,15 @@ internal object ThemeJson {
                         settings["swipeDownEnabled"] as Boolean, settings["swipeDownMode"] as String,
                         settings["swipeDownKeys"] as Map<*, *>
                     ).copy(
+                        smartCutCopy = if (SMART_CUT_COPY in settings) settings[SMART_CUT_COPY] as Boolean
+                            else current.shortcuts.smartCutCopy,
                         layouts = if (version < 6) current.shortcuts.layouts else {
                             val layouts = settings["swipeDownLayouts"] as Map<*, *>
                             require(layouts.keys == SwipeLayout.additional.map { it.name }.toSet())
                             SwipeLayout.additional.associateWith { SwipeShortcuts.decodeKeys(layouts[it.name] as Map<*, *>) }
                         },
                         highlight = if (version < 5) current.shortcuts.highlight else settings["swipeDownHighlight"] as Boolean,
-                        accents = if (version < 5) current.shortcuts.accents else accents(settings["swipeDownAccents"])
+                        accents = if (version < 5) current.shortcuts.accents else accents(settings, version)
                     )
                 )
             }
@@ -175,13 +186,16 @@ internal object ThemeJson {
         return loaded.withSharedAppearance()
     }
 
-    private fun accents(value: Any?): Map<SwipeAction, SwipeAccent> {
-        val colors = value as Map<*, *>
-        require(colors.keys == SwipeAccent.defaults.keys.map { it.name }.toSet())
-        return SwipeAccent.defaults.mapValues { (action, _) ->
+    private fun accents(settings: Map<*, *>, version: Int): Map<SwipeAction, SwipeAccent> {
+        val colors = settings["swipeDownAccents"] as Map<*, *>
+        val expected = SwipeAccent.defaults.keys.filter { version >= 10 || !it.wholeField }
+        require(colors.keys == expected.map { it.name }.toSet())
+        return SwipeAccent.defaults.mapValues { (action, default) ->
+            if (action !in expected) return@mapValues default
             val entry = colors[action.name] as Map<*, *>
             require(entry.keys == setOf("enabled", "light", "dark"))
-            SwipeAccent(parseColor(entry["light"]), parseColor(entry["dark"]), entry["enabled"] as Boolean)
+            val accent = SwipeAccent(parseColor(entry["light"]), parseColor(entry["dark"]), entry["enabled"] as Boolean)
+            if (SMART_CUT_COPY in settings) accent else SwipeAccent.upgradeWholeField(action, accent)
         }
     }
 

@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Looper
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
@@ -14,8 +15,10 @@ import android.widget.AbsListView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
 import io.github.diandd.douimehook.xposed.*
 import java.lang.ref.WeakReference
+import java.lang.reflect.Modifier
 import java.util.WeakHashMap
 
 // Use the same scale and integer rounding as the host's clipboard text row.
@@ -239,6 +242,40 @@ internal object DoubaoPanels {
         }?.hookAfter { styleCard(it.thisObject as View) }
         DoubaoPopups.install()
         installClipboardImageTitle()
+        installClipboardReturn()
+    }
+
+    // Doubao reports the edit result and source to this guide after committing.
+    // Leave clipboard contents and the host's click/selection handlers untouched.
+    private fun installClipboardReturn() {
+        val guide = loadClassOrNull(INPUT + "tooltip.guide.AutoSpaceDeleteGuide") ?: return
+        val editor = loadClassOrNull("com.bytedance.android.input.editor.InputConnectionWrapper") ?: return
+        val string = String::class.java
+        val commit = guide.declaredMethods.singleOrNull {
+            Modifier.isStatic(it.modifiers) && it.returnType == Void.TYPE &&
+                it.parameterTypes.sameAs(editor, java.lang.Boolean.TYPE, Integer.TYPE, string,
+                    string, string, java.lang.Boolean.TYPE, string, Integer.TYPE)
+        } ?: return
+        commit.hookAfter { event ->
+            if (event[1] != true) return@hookAfter
+            when (event[5]) {
+                "clipboard", "clipboard_segmentation" -> returnFromClipboard()
+            }
+        }
+    }
+
+    private fun returnFromClipboard() {
+        if (Looper.myLooper() != Looper.getMainLooper() || !WeTypeSettings.readProfilesXposed().returnAfterPaste) return
+        for (root in watches.keys) {
+            val history = DoubaoViews.find(root, "clipboard_history_recycler_view") ?: continue
+            val back = DoubaoViews.find(root, "btn_close_clipboard_common_phrase") ?: continue
+            if (!history.isShown || !back.isShown || !back.isEnabled) continue
+            // Let the row finish processing, then use the panel's own return action.
+            HookEnvironment.postTracked(back) {
+                if (history.isShown && back.isShown && back.isEnabled) back.callOnClick()
+            }
+            return
+        }
     }
 
     // The host applies the candidate setting to clipboard text but hardcodes

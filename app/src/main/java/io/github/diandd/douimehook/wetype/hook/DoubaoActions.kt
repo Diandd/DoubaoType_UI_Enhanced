@@ -39,6 +39,7 @@ internal class DoubaoActions private constructor(private val jni: Class<*>, boar
     private val host = jni.getDeclaredField("mImeService").apply { isAccessible = true }
     private val editorAction = jni.getDeclaredField("mCurrentEditboxAction").apply { isAccessible = true }
     private val preedit = jni.getMethod("hasPreedit")
+    private val preeditText = runCatching { jni.getMethod("getPreeditText") }.getOrNull()
     private val typing = runCatching { jni.getMethod("isTypingInput") }.getOrNull()
     private val empty = jni.getMethod("isCurrentInputBoxEmpty")
     private val password = jni.getField("mCurrentEditboxIsPasswordType")
@@ -48,6 +49,12 @@ internal class DoubaoActions private constructor(private val jni: Class<*>, boar
     // hasPreedit only checks the editor's composing span. With pinyin in
     // the candidate bar, the engine owns the pending input instead.
     fun composing() = preedit.invoke(null) == true || typing?.invoke(current()) == true
+
+    fun pinyinPreedit(): String? = when (constants.getOrNull(type.invoke(current()) as Int)) {
+        "kPinyin26", "kPinyin9" -> preeditText?.invoke(null) as? String
+        else -> null
+    }
+
     fun swipeLayout() = SwipeLayout.fromHost(constants.getOrNull(type.invoke(current()) as Int))
 
     fun openPanel(key: String) {

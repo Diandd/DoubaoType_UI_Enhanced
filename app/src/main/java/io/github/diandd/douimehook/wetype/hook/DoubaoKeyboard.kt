@@ -95,7 +95,7 @@ internal object DoubaoKeyboard {
         fun field(name: String) = runCatching { type.getDeclaredField(name).apply { isAccessible = true } }.getOrNull()
         actions = DoubaoActions.resolve()
         runCatching {
-            SwipeEditor.install {
+            SwipeEditor.install(actions) {
                 states.keys.forEach { if (it.isShown) it.postInvalidateOnAnimation() }
             }
         }.onFailure { Log.e(it) }
@@ -305,12 +305,14 @@ internal object DoubaoKeyboard {
     private fun drawSwipeHints(view: View, state: RenderState, canvas: Canvas, config: SwipeShortcuts, layout: SwipeLayout) {
         val bindings = config.bindingsFor(layout)
         var watching = false
+        var hasText: Boolean? = null
         val dark = WeTypeSettings.isHostDarkMode(view.resources)
         val editor = actions?.service()?.currentInputEditorInfo?.let(SwipeEditor::forEditor)
         val chinese = view.resources.configuration.locales[0].language == "zh"
         for (key in state.keys.visibleFaces) {
             val id = layout.keyFor(key.swipeLabel ?: continue) ?: continue
-            val binding = bindings[id] ?: continue
+            val assigned = bindings[id] ?: continue
+            val binding = editor?.hint(config, assigned) ?: assigned
             val color = if (key.lightInk) 0xaaffffff.toInt() else 0x99000000.toInt()
             val room = key.visualBottom - key.labelBottom
             val width = swipeHintWidth(key.width.toFloat(), key.visualHeight.toFloat(), layout.grid) *
@@ -320,8 +322,9 @@ internal object DoubaoKeyboard {
                 else if (binding.action == SwipeAction.PASTE) {
                     watching = true
                     state.paste.observe(view)
-                } else if (binding.action == SwipeAction.SELECT_ALL && editor?.known == true && !editor.selected) {
-                    editor.active(binding.action) || actions?.hasText() == true
+                } else if (editor?.known == true && (binding.action.wholeField ||
+                        (binding.action == SwipeAction.SELECT_ALL && !editor.selected))) {
+                    editor.active(binding.action) || (hasText ?: (actions?.hasText() == true).also { hasText = it })
                 } else editor?.active(binding.action) == true
             }
             if (state.pane != null || !state.tip.intersects(key.left.toFloat(), key.top.toFloat(),

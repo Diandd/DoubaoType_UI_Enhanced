@@ -117,9 +117,12 @@ internal class SwipePainter(face: Typeface? = null) {
         private val unassigned by lazy {
             PathParser.createPathFromPathData("M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M6 6L18 18")
         }
+        private const val FRAME = "M2 6V2H6M18 2H22V6M2 18V22H6M18 22H22V18"
         private val paths by lazy {
             mapOf(
                 SwipeAction.SELECT_ALL to "M3 8V3H8M16 3H21V8M3 16V21H8M16 21H21V16M8 16L12 7L16 16M10 13H14",
+                SwipeAction.CUT_ALL to FRAME + "M10 8A2 2 0 1 1 6 8A2 2 0 1 1 10 8M10 16A2 2 0 1 1 6 16A2 2 0 1 1 10 16M9.5 14.5L18 6M9.5 9.5L18 18",
+                SwipeAction.COPY_ALL to FRAME + "M10 10H18V18H10ZM6 14V6H14",
                 SwipeAction.CUT to "M9 7A3 3 0 1 1 3 7A3 3 0 1 1 9 7M9 17A3 3 0 1 1 3 17A3 3 0 1 1 9 17M8.5 15L21 4M8.5 9L21 20",
                 SwipeAction.COPY to "M10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19V10Q8 8 10 8ZM4 16Q3 16 3 14V5Q3 3 5 3H14Q16 3 16 5",
                 SwipeAction.PASTE to "M8 5H4V21H20V5H16M8 3H16V7H8ZM12 10V17M9 14L12 17L15 14",

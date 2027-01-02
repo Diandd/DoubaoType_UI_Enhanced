@@ -161,8 +161,8 @@ internal fun ShortcutDialog(
                                 style = MiuixTheme.textStyles.body2, color = colors.onSurfaceVariantSummary)
                         }
                         group(R.string.settings_shortcuts_edit_group)
-                        choices(SwipeAction.SELECT_ALL, SwipeAction.CUT, SwipeAction.COPY)
-                        choices(SwipeAction.PASTE, SwipeAction.UNDO, SwipeAction.REDO)
+                        choices(SwipeAction.CUT, SwipeAction.COPY, SwipeAction.PASTE)
+                        choices(SwipeAction.SELECT_ALL, SwipeAction.UNDO, SwipeAction.REDO)
                         group(R.string.settings_shortcuts_cursor_group)
                         choices(SwipeAction.HOME, SwipeAction.END)
                         group(R.string.settings_shortcuts_open_group)

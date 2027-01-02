@@ -336,9 +336,9 @@ internal object DoubaoViews {
         val settings = WeTypeSettings.readSnapshotXposed(view.resources)
         startInset(view.child("candidate_scroll"), settings.candidateBackgroundLeftMarginDp)
         startInset(view.child("candidate_pinyin_scroll"), settings.candidatePinyinLeftMarginDp)
-        (view.child("candidate_pinyin_normal_text") as? TextView)?.let { DoubaoCandidateFonts.apply(it) }
+        (view.child("candidate_pinyin_normal_text") as? TextView)?.let { DoubaoCandidateFonts.applyPinyin(it) }
         val pinyin = view.child("candidate_pinyin_highlight_text") as? TextView ?: return
-        DoubaoCandidateFonts.apply(pinyin)
+        DoubaoCandidateFonts.applyPinyin(pinyin)
         val accent = settings.appearanceColors.getValue(CANDIDATE_COLOR_GROUP_ID)
         highlights.getOrPut(pinyin) { pinyin.textColors }
         if (pinyin.currentTextColor != accent) pinyin.setTextColor(accent)

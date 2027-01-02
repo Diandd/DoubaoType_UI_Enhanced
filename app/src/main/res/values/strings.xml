@@ -68,6 +68,8 @@
     <string name="settings_undo_deletes_desc">Swipe down on Backspace within 10 seconds to restore deleted text</string>
     <string name="settings_swipe_delete">Slide to delete and restore</string>
     <string name="settings_swipe_delete_desc">Slide left on Backspace to delete one character at a time. Slide back before lifting to restore</string>
+    <string name="settings_return_after_paste">Return to keyboard after pasting</string>
+    <string name="settings_return_after_paste_desc">Return after pasting an entry or a word from clipboard history</string>
     <string name="settings_apple_key_sounds">Apple-style key sounds</string>
     <string name="settings_apple_key_sounds_desc">Use WeType sounds with Doubao’s key sound switch and volume</string>
     <string name="settings_key_corner_title">Key corner radius</string>
@@ -236,7 +238,7 @@
     <string name="settings_home_appearance">Keyboard appearance</string>
     <string name="settings_home_background_desc">Color, blur and frame</string>
     <string name="settings_home_keys_desc">Colors, corners, sounds and key actions</string>
-    <string name="settings_home_fonts_desc">Choose or import a font for keys and candidates</string>
+    <string name="settings_home_fonts_desc">Choose or import a font</string>
     <string name="settings_home_words_desc">Accent, highlight and spacing</string>
     <string name="settings_home_toolbar_desc">Custom icon, size and colors</string>
     <string name="settings_home_more_desc">Launcher icon and appearance resets</string>
@@ -245,6 +247,9 @@
     <string name="settings_home_shortcuts_desc">Set swipe actions by keyboard layout</string>
     <string name="settings_shortcuts_enabled">Enable swipe-down shortcuts</string>
     <string name="settings_shortcuts_desc">Swipe down and release to run, or slide back to cancel</string>
+    <string name="settings_shortcuts_smart_cut_copy">Use all text when nothing is selected</string>
+    <string name="settings_shortcuts_smart_cut_copy_desc">With no selection, Cut and Copy switch to “Cut all” and “Copy all”. Otherwise, they apply only to the selection</string>
+    <string name="settings_shortcuts_whole_state">For the entire field</string>
     <string name="settings_wide_nine">Wide nine-key layout</string>
     <string name="settings_wide_nine_desc">Choose the nine-key layout in landscape and on wide portrait screens</string>
     <string-array name="settings_wide_nine_modes">
@@ -272,6 +277,8 @@
     </string-array>
     <string name="settings_shortcuts_tip">Tap a key to customize it. Swipe down to try it</string>
     <string name="settings_shortcuts_preview">Preview</string>
+    <string name="settings_shortcuts_preview_all">All ⇄</string>
+    <string name="settings_shortcuts_preview_selection">Selection ⇄</string>
     <string name="settings_shortcuts_symbols">Show upper symbols</string>
     <string name="settings_shortcuts_height">Key height</string>
     <string name="settings_shortcuts_title">Swipe down on %1$s</string>
@@ -292,7 +299,7 @@
     <string name="settings_shortcuts_colors_group">Tap an action to edit its color</string>
     <string name="settings_shortcuts_colors_reset">Restore suggested colors</string>
     <string name="settings_shortcuts_select_state">When the field has text</string>
-    <string name="settings_shortcuts_selection_state">When text is selected</string>
+    <string name="settings_shortcuts_selection_state">When part of the text is selected</string>
     <string name="settings_shortcuts_paste_state">When the clipboard has content</string>
     <string name="settings_shortcuts_undo_state">After editing</string>
     <string name="settings_shortcuts_redo_state">After undoing an edit</string>

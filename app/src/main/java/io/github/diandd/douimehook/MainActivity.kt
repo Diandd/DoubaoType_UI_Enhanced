@@ -788,6 +788,7 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
     var emojiKey by rememberSaveable { mutableStateOf(profiles.emojiKey) }
     var undoDeletes by rememberSaveable { mutableStateOf(profiles.undoDeletes) }
     var swipeDelete by rememberSaveable { mutableStateOf(profiles.swipeDelete) }
+    var returnAfterPaste by rememberSaveable { mutableStateOf(profiles.returnAfterPaste) }
     var shortcuts by rememberSaveable { mutableStateOf(profiles.shortcuts) }
     // An explicit settings launch starts a fresh preview, even when Doubao reuses
     // the dialog. Navigation, dropdowns and document pickers stay in this session.
@@ -812,14 +813,17 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
         )
     }
     var previewSymbols by rememberSaveable { mutableStateOf(true) }
+    var previewSelection by rememberSaveable(previewSession) { mutableStateOf(false) }
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val keySize = remember(preferencesContext, configuration.orientation, configuration.screenWidthDp) {
         PreviewKeySize.read(preferencesContext) ?: PreviewKeySize.fallback
     }
     var previewHeight by remember(keySize) { mutableFloatStateOf(keySize.heightDp.toFloat()) }
-    val swipeSample = SwipeSample(shortcuts, previewSymbols, keySize.units(previewHeight), swipeLayout) {
-        shortcutKey = it
-    }
+    val swipeSample = SwipeSample(
+        shortcuts, previewSymbols, keySize.units(previewHeight), swipeLayout,
+        selection = previewSelection, toggleSelection = { previewSelection = !previewSelection },
+        edit = { shortcutKey = it }
+    )
     val colorSample = swipeSample.copy(config = shortcuts.copy(mode = SwipeHint.LINE), colors = true)
     val colorOsMaterialSupported = remember { WeTypeColorOsMaterial.isSupported }
     val glassSupported = remember { WeTypeHyperMaterial.areGlassOverridesAvailable() }
@@ -888,6 +892,7 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
         emojiKey = emojiKey,
         undoDeletes = undoDeletes,
         swipeDelete = swipeDelete,
+        returnAfterPaste = returnAfterPaste,
         shortcuts = shortcuts
     )
 
@@ -911,6 +916,7 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
             emojiKey = next.emojiKey
             undoDeletes = next.undoDeletes
             swipeDelete = next.swipeDelete
+            returnAfterPaste = next.returnAfterPaste
             shortcuts = next.shortcuts
         }
     }
@@ -1299,6 +1305,13 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                                 checked = swipeDelete,
                                 onCheckedChange = { swipeDelete = it }
                             )
+                            HorizontalDivider()
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_return_after_paste),
+                                summary = stringResource(R.string.settings_return_after_paste_desc),
+                                checked = returnAfterPaste,
+                                onCheckedChange = { returnAfterPaste = it }
+                            )
                         }
                     }
                 }
@@ -1401,6 +1414,7 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                                 if (index > 0) HorizontalDivider()
                                 val description = when (action) {
                                     SwipeAction.SELECT_ALL -> R.string.settings_shortcuts_select_state
+                                    SwipeAction.CUT_ALL, SwipeAction.COPY_ALL -> R.string.settings_shortcuts_whole_state
                                     SwipeAction.CUT, SwipeAction.COPY -> R.string.settings_shortcuts_selection_state
                                     SwipeAction.PASTE -> R.string.settings_shortcuts_paste_state
                                     SwipeAction.UNDO -> R.string.settings_shortcuts_undo_state
@@ -1450,6 +1464,13 @@ private fun WeTypeSettingsScreen(settingsContext: Context, pageBackdrop: LayerBa
                                 summary = stringResource(R.string.settings_shortcuts_desc),
                                 checked = shortcuts.enabled,
                                 onCheckedChange = { shortcuts = shortcuts.copy(enabled = it) }
+                            )
+                            HorizontalDivider()
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_shortcuts_smart_cut_copy),
+                                summary = stringResource(R.string.settings_shortcuts_smart_cut_copy_desc),
+                                checked = shortcuts.smartCutCopy,
+                                onCheckedChange = { shortcuts = shortcuts.copy(smartCutCopy = it) }
                             )
                             HorizontalDivider()
                             WindowDropdownPreference(

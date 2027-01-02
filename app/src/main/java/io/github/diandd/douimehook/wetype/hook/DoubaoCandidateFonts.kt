@@ -18,6 +18,7 @@ internal object DoubaoCandidateFonts {
     private const val MORE = "com.bytedance.common_biz.more_candidate."
     private data class Face(val original: Typeface?, val applied: Typeface?)
     private val labels = WeakHashMap<TextView, Face>()
+    private val pinyinPadding = WeakHashMap<TextView, Boolean>()
     private val measures = WeakHashMap<TextPaint, Face>()
 
     private fun selected(): Typeface? {
@@ -36,6 +37,16 @@ internal object DoubaoCandidateFonts {
         val next = replacement(labels[label], label.typeface, face)
         labels[label] = next
         if (label.typeface != next.applied) label.typeface = next.applied
+    }
+
+    fun applyPinyin(label: TextView, face: Typeface? = selected()) {
+        apply(label, face)
+        // The fixed-height preedit row centers a single line. Reserving space for
+        // the font's tallest glyph (including SF symbols) can push its baseline
+        // below the row. Use ascent/descent for both parts of the same syllable.
+        val original = pinyinPadding.getOrPut(label) { label.includeFontPadding }
+        val padded = face == null && original
+        if (label.includeFontPadding != padded) label.includeFontPadding = padded
     }
 
     fun row(view: View, face: Typeface? = selected()) {
@@ -71,12 +82,15 @@ internal object DoubaoCandidateFonts {
 
     fun refresh(face: Typeface? = selected()) {
         measures.keys.toList().forEach { measure(it, face) }
-        labels.keys.toList().forEach { apply(it, face) }
+        labels.keys.toList().forEach {
+            if (it in pinyinPadding) applyPinyin(it, face) else apply(it, face)
+        }
     }
 
     fun release() {
         refresh(null)
         labels.clear()
+        pinyinPadding.clear()
         measures.clear()
     }
 }

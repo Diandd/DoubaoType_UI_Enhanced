@@ -10,6 +10,7 @@ import android.view.inputmethod.InputConnection
 import io.github.diandd.douimehook.wetype.settings.SwipeAction
 import io.github.diandd.douimehook.wetype.settings.SwipeLayout
 import io.github.diandd.douimehook.wetype.settings.SwipeBinding
+import io.github.diandd.douimehook.wetype.settings.SwipeShortcuts
 import io.github.diandd.douimehook.wetype.settings.WeTypeSettings
 import io.github.diandd.douimehook.xposed.HookEnvironment
 import java.lang.ref.WeakReference
@@ -31,7 +32,8 @@ internal class DoubaoLetterSwipe {
         val layout: SwipeLayout,
         val id: Char,
         val face: DoubaoKeyFaces.Face,
-        val binding: SwipeBinding,
+        val assigned: SwipeBinding,
+        config: SwipeShortcuts,
         val motion: LetterSwipe,
         info: EditorInfo,
         input: InputConnection
@@ -40,6 +42,9 @@ internal class DoubaoLetterSwipe {
         val connection = WeakReference(input)
         val state = SwipeEditor.forEditor(info)
         private val revision = state.revision
+        // Freeze the operation on DOWN. Losing a selection must never turn a cut into Cut all.
+        val binding = state.command(config, assigned)
+        val hint = state.hint(config, assigned)
 
         // A selection may collapse or be replaced by the app during a hold.
         fun permits() = state.permits(binding.action, revision)
@@ -50,7 +55,7 @@ internal class DoubaoLetterSwipe {
     var replaying = false
         private set
     val activeKey get() = press?.takeIf { (deferred != null || it.motion.owned) && !it.motion.cancelled }?.face
-    val prompt get() = press?.takeIf { it.motion.visible }?.binding
+    val prompt get() = press?.takeIf { it.motion.visible }?.hint
     val selected get() = press?.motion?.selected == true
 
     fun clear() {
@@ -101,12 +106,14 @@ internal class DoubaoLetterSwipe {
         if (!letterShortcutsAllowed(editor.inputType, editor.imeOptions)) return null
         val input = service.currentInputConnection ?: return null
         val slop = ViewConfiguration.get(view.context).scaledTouchSlop.toFloat()
-        return Press(layout, id, key, binding, LetterSwipe(event.x, event.y, key.visualHeight.toFloat(), slop), editor, input)
+        return Press(layout, id, key, binding, config,
+            LetterSwipe(event.x, event.y, key.visualHeight.toFloat(), slop), editor, input)
     }
 
     private fun current(host: DoubaoActions, down: Press): InputConnection? {
         val config = WeTypeSettings.readProfilesXposed().shortcuts
-        if (!config.enabled || config.bindingsFor(down.layout)[down.id] != down.binding) return null
+        if (!config.enabled || config.bindingsFor(down.layout)[down.id] != down.assigned ||
+            down.state.command(config, down.assigned) != down.binding) return null
         val service = host.service() ?: return null
         val editor = down.editor.get() ?: return null
         val input = down.connection.get() ?: return null
@@ -129,9 +136,10 @@ internal class DoubaoLetterSwipe {
             val editor = down.state
             // Grid keys can commit a digit or start a syllable immediately on DOWN.
             // Replay only taps, holds and non-shortcut directions for these keys.
-            if (!down.layout.grid && editor.known && !editor.selected && down.binding.action != SwipeAction.COPY &&
-                down.binding.action != SwipeAction.CUT && down.binding.action != SwipeAction.UNDO &&
-                down.binding.action != SwipeAction.REDO) return false
+            val action = down.binding.action
+            if (!down.layout.grid && editor.known && !editor.selected && !action.wholeField &&
+                action != SwipeAction.COPY && action != SwipeAction.CUT &&
+                action != SwipeAction.UNDO && action != SwipeAction.REDO) return false
             deferred = MotionEvent.obtain(event)
             keys.cancel()
             view.invalidate()
@@ -187,7 +195,7 @@ internal class DoubaoLetterSwipe {
         if (what == MotionEvent.ACTION_UP) {
             clear()
             if (motion.selected && down.permits() && view.isShown) runCatching {
-                current(host, down)?.let { perform(host, it, down.binding) }
+                current(host, down)?.let { perform(host, it, down) }
             }
         }
         view.invalidate()
@@ -196,17 +204,21 @@ internal class DoubaoLetterSwipe {
 
     // Dispatch editing to the active editor. Neither selected text nor clipboard
     // contents are read, cached or logged by the module.
-    private fun perform(host: DoubaoActions, input: InputConnection, binding: SwipeBinding) {
+    private fun perform(host: DoubaoActions, input: InputConnection, down: Press) {
+        val binding = down.binding
         fun edit(id: Int, change: SwipeAvailability.Edit) {
             if (input.performContextMenuAction(id)) SwipeEditor.expect(change)
         }
         when (binding.action) {
             SwipeAction.SELECT_ALL -> input.performContextMenuAction(android.R.id.selectAll)
+            SwipeAction.CUT_ALL, SwipeAction.COPY_ALL -> down.state.wholeField(input, binding.action)
             SwipeAction.COPY -> input.performContextMenuAction(android.R.id.copy)
             SwipeAction.CUT -> edit(android.R.id.cut, SwipeAvailability.Edit.WRITE)
             SwipeAction.PASTE -> edit(android.R.id.paste, SwipeAvailability.Edit.WRITE)
-            SwipeAction.UNDO -> edit(android.R.id.undo, SwipeAvailability.Edit.UNDO)
-            SwipeAction.REDO -> edit(android.R.id.redo, SwipeAvailability.Edit.REDO)
+            SwipeAction.UNDO, SwipeAction.REDO -> {
+                val action = if (binding.action == SwipeAction.UNDO) SwipeAvailability.Edit.UNDO else SwipeAvailability.Edit.REDO
+                if (down.state.history(input, action)) SwipeEditor.expect(action)
+            }
             SwipeAction.EMOJI -> host.perform(KeyCommand.EMOJI)
             SwipeAction.CLIPBOARD -> host.openPanel("KEY_CLIPBOARD_HISTORY")
             SwipeAction.PHRASES -> host.openPanel("KEY_COMMON_PHRASE")

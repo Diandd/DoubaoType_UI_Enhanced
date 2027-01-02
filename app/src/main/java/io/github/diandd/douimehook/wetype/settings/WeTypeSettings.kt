@@ -45,12 +45,14 @@ object WeTypeSettings {
     private const val KEY_EMOJI = "emoji_key"
     private const val KEY_UNDO_DELETES = "undo_deletes"
     private const val KEY_SWIPE_DELETE = "swipe_delete"
+    private const val KEY_RETURN_AFTER_PASTE = "return_after_paste"
     private const val KEY_WIDE_NINE = "wide_nine_mode"
     private const val KEY_FONT_MODE = "key_font_mode"
     private const val KEY_FONT_ID = "key_font_id"
     private const val KEY_FONT_LABEL = "key_font_label"
     private const val KEY_FOLLOW_CANDIDATE_FONT = "candidate_follows_key_font"
     private const val KEY_DOWN_ENABLED = "letter_swipe_enabled"
+    private const val KEY_DOWN_SMART_CUT_COPY = "letter_swipe_smart_cut_copy"
     private const val KEY_DOWN_MODE = "letter_swipe_hint"
     private const val KEY_DOWN_HIGHLIGHT = "letter_swipe_highlight"
     private const val KEY_DOWN_PALETTE = "letter_swipe_palette_version"
@@ -135,7 +137,8 @@ object WeTypeSettings {
         val shortcuts: SwipeShortcuts = SwipeShortcuts(),
         val wideNine: WideNineMode = WideNineMode.DEFAULT,
         val keyFont: KeyFont = KeyFont(),
-        val candidateFollowsKeyFont: Boolean = true
+        val candidateFollowsKeyFont: Boolean = true,
+        val returnAfterPaste: Boolean = false
     ) {
         // Stable map identities keep the resource-color cache valid across draw calls.
         private val resolvedLight by lazy { resolveProfile(light, dark, isDark = false) }
@@ -429,15 +432,17 @@ object WeTypeSettings {
         put(KEY_EMOJI, emojiKey)
         put(KEY_UNDO_DELETES, undoDeletes)
         put(KEY_SWIPE_DELETE, swipeDelete)
+        put(KEY_RETURN_AFTER_PASTE, returnAfterPaste)
         put(KEY_WIDE_NINE, wideNine.name)
         put(KEY_FONT_MODE, keyFont.mode.name)
         put(KEY_FONT_ID, keyFont.fileId)
         put(KEY_FONT_LABEL, keyFont.label)
         put(KEY_FOLLOW_CANDIDATE_FONT, candidateFollowsKeyFont)
         put(KEY_DOWN_ENABLED, shortcuts.enabled)
+        put(KEY_DOWN_SMART_CUT_COPY, shortcuts.smartCutCopy)
         put(KEY_DOWN_MODE, shortcuts.mode.name)
         put(KEY_DOWN_HIGHLIGHT, shortcuts.highlight)
-        put(KEY_DOWN_PALETTE, 2)
+        put(KEY_DOWN_PALETTE, 3)
         for ((action, accent) in shortcuts.accents) {
             val id = KEY_DOWN_ACCENT + action.name
             put(id, accent.enabled)
@@ -524,6 +529,7 @@ object WeTypeSettings {
             emojiKey = getBoolean(KEY_EMOJI, false),
             undoDeletes = getBoolean(KEY_UNDO_DELETES, DEFAULT_UNDO_DELETES),
             swipeDelete = getBoolean(KEY_SWIPE_DELETE, DEFAULT_SWIPE_DELETE),
+            returnAfterPaste = getBoolean(KEY_RETURN_AFTER_PASTE, false),
             wideNine = WideNineMode.entries.find { it.name == this[KEY_WIDE_NINE] } ?: WideNineMode.DEFAULT,
             candidateFollowsKeyFont = getBoolean(KEY_FOLLOW_CANDIDATE_FONT, true),
             keyFont = if (KEY_FONT_MODE !in this) KeyFont() else runCatching {
@@ -545,6 +551,7 @@ object WeTypeSettings {
                 }
                 SwipeShortcuts(
                     enabled = getBoolean(KEY_DOWN_ENABLED, false),
+                    smartCutCopy = getBoolean(KEY_DOWN_SMART_CUT_COPY, true),
                     mode = SwipeHint.valueOf(getString(KEY_DOWN_MODE, "AUTO")),
                     bindings = readKeys(SwipeLayout.LETTERS),
                     layouts = SwipeLayout.additional.associateWith(::readKeys),
@@ -554,11 +561,12 @@ object WeTypeSettings {
                         val old = if (getInt(KEY_DOWN_PALETTE, 1) < 2) firstSwipePalette[action] else null
                         fun color(suffix: String, previous: Int?, fallback: Int) =
                             getInt(id + suffix, fallback).takeUnless { it == previous } ?: fallback
-                        SwipeAccent(
+                        val accent = SwipeAccent(
                             color("_light", old?.light, default.light),
                             color("_dark", old?.dark, default.dark),
                             getBoolean(id, true)
                         )
+                        if (KEY_DOWN_SMART_CUT_COPY in this) accent else SwipeAccent.upgradeWholeField(action, accent)
                     }
                 )
             }.getOrElse { SwipeShortcuts() }

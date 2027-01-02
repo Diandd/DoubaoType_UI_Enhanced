@@ -11,10 +11,13 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.Typeface
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -97,9 +101,11 @@ internal data class PreviewStyle(
 
 internal data class SwipeSample(
     val config: SwipeShortcuts, val symbols: Boolean, val height: Float,
-    val layout: SwipeLayout, val colors: Boolean = false, val edit: (Char) -> Unit
+    val layout: SwipeLayout, val selection: Boolean, val toggleSelection: () -> Unit,
+    val colors: Boolean = false, val edit: (Char) -> Unit
 ) {
     val bindings get() = config.bindingsFor(layout)
+    fun hint(key: Char) = bindings[key]?.let { config.resolve(it, selection) }
 }
 
 /** The dropdown uses the keyboard painter. Automatic follows the live sample height. */
@@ -108,7 +114,7 @@ internal fun SwipeHintKey(mode: SwipeHint, sample: SwipeSample, keyFace: Typefac
     val assets = LocalContext.current.assets
     val face = remember(keyFace, assets) { keyFace ?: SfSymbols.getTypeface(assets) }
     val painter = remember(face) { SwipePainter(face) }
-    val copy = remember { SwipeBinding(SwipeAction.COPY) }
+    val copy = sample.config.resolve(remember { SwipeBinding(SwipeAction.COPY) }, sample.selection)
     val ink = MiuixTheme.colorScheme.onSurface
     val chinese = LocalConfiguration.current.locales[0].language == "zh"
     val room = sample.height * .5f - 16f * .37f - doubaoLineCenter(
@@ -192,13 +198,26 @@ internal fun KeyboardSampleView(
             Box(header.semantics { contentDescription = headerLabel }
                 .clickable(enabled = !toolbar, onClick = onCandidates))
         } else {
-            Box(header.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            Row(header.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val ink = androidx.compose.ui.graphics.Color(if (style.dark) 0xfff4f4f4 else 0xff323235)
                 Text(
                     stringResource(if (swipe.colors) R.string.settings_shortcuts_colors_preview
                         else R.string.settings_shortcuts_tip),
+                    modifier = Modifier.weight(1f),
                     style = MiuixTheme.textStyles.body2, textAlign = TextAlign.Center, maxLines = 2,
-                    color = androidx.compose.ui.graphics.Color(if (style.dark) 0xfff4f4f4 else 0xff323235)
+                    color = ink
                 )
+                if (swipe.config.smartCutCopy && swipe.bindings.values.any {
+                        it.action == SwipeAction.CUT || it.action == SwipeAction.COPY
+                    }) {
+                    Text(
+                        stringResource(if (swipe.selection) R.string.settings_shortcuts_preview_selection
+                            else R.string.settings_shortcuts_preview_all),
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(ink.copy(alpha = .08f))
+                            .clickable(onClick = swipe.toggleSelection).padding(horizontal = 10.dp, vertical = 5.dp),
+                        color = ink, style = MiuixTheme.textStyles.body2, maxLines = 1
+                    )
+                }
             }
         }
         val board = Modifier.fillMaxWidth().aspectRatio(KeyboardSample.WIDTH / (geometry.totalHeight(rows) - KeyboardSample.BAR))
@@ -222,7 +241,7 @@ private fun SwipeTargets(
         val unit = maxWidth / KeyboardSample.WIDTH
         for (key in geometry.keys) {
             val letter = sample.layout.keyFor(key.title) ?: continue
-            val action = sample.bindings[letter]?.action?.title(chinese)
+            val action = sample.hint(letter)?.action?.title(chinese)
                 ?: stringResource(R.string.settings_shortcuts_none)
             val description = stringResource(R.string.settings_shortcuts_edit, key.title)
             Box(Modifier.offset(unit * key.x, unit * (key.y - KeyboardSample.BAR))
@@ -451,7 +470,7 @@ private class KeyboardPainter(private val assets: AssetManager, private val keyF
                 if (swipe?.symbols != false && k.hint.isNotEmpty())
                     SfSymbols.drawText(c, assets, k.hint, width * .86f, height * .18f, height * .18f, secondary,
                         typeface = keyFace)
-                swipe?.bindings?.get(id)?.let { binding ->
+                swipe?.hint(id)?.let { binding ->
                     hints.mark(c, binding, swipe.config.mode, chinese, x, height, swipeHintWidth(width, height, true),
                         height * (if (digit) .335f else .36f), secondary, swipe.config.accent(binding.action, s.dark))
                 }
@@ -502,7 +521,7 @@ private class KeyboardPainter(private val assets: AssetManager, private val keyF
                         SfSymbols.drawText(c, assets, k.hint, bounds, 8f, secondary, typeface = keyFace)
                     }
                     SfSymbols.drawText(c, assets, k.title, x, mainY, 16f, ink, typeface = keyFace)
-                    if (!pair && swipe != null && id != null) swipe.bindings[id]?.let { binding ->
+                    if (!pair && swipe != null && id != null) swipe.hint(id)?.let { binding ->
                         hints.mark(c, binding, swipe.config.mode, chinese, x, height, width,
                             height - mainY - 16f * .37f, secondary, swipe.config.accent(binding.action, s.dark))
                     }
@@ -518,7 +537,7 @@ private class KeyboardPainter(private val assets: AssetManager, private val keyF
             key.width, h, KeyboardSample.LETTER)
         val plate = if (s.dark) 0xff49494d.toInt() else Color.WHITE
         if (press.down) {
-            val binding = swipe.bindings[swipe.layout.keyFor(key.title) ?: return] ?: return
+            val binding = swipe.hint(swipe.layout.keyFor(key.title) ?: return) ?: return
             hints.prompt(c, binding, chinese, cx, key.y + h, h, KeyboardSample.WIDTH,
                 geometry.totalHeight(rows), radius, plate, s.brand or Color.BLACK,
                 if (press.selected) Color.WHITE else ink, press.selected)
